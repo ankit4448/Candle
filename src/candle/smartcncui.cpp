@@ -17,6 +17,7 @@
 #include <QStackedWidget>
 #include <QVBoxLayout>
 #include <QFileInfo>
+#include <QFontMetrics>
 #include <QHeaderView>
 #include <QTableView>
 #include <QTimer>
@@ -973,12 +974,21 @@ void SmartCncUi::setCoordinates(double wx, double wy, double wz,
 
 void SmartCncUi::setLoadedFile(const QString &fileName, int lineCount)
 {
-    QString display = fileName.isEmpty() ? "No file loaded" : QFileInfo(fileName).fileName();
+    const QString display = fileName.isEmpty()
+        ? tr("No file loaded") : QFileInfo(fileName).fileName();
     QLabel *loaded = findChild<QLabel *>("lblLoadedFile");
     QLabel *jobFile = findChild<QLabel *>("lblJobFile");
-    if(loaded && loaded->text() != display) loaded->setText(display);
+    if (loaded) {
+        loaded->setToolTip(display);
+        const int availableWidth = qMax(80, loaded->width());
+        const QString visible = QFontMetrics(loaded->font()).elidedText(
+            display, Qt::ElideRight, availableWidth);
+        if (loaded->text() != visible)
+            loaded->setText(visible);
+    }
     Q_UNUSED(lineCount)
-    if (jobFile && jobFile->text() != display) jobFile->setText(display);
+    if (jobFile && jobFile->text() != display)
+        jobFile->setText(display);
 }
 
 void SmartCncUi::setJobProgress(int percent, const QString &timeText)

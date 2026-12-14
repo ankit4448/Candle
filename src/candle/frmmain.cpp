@@ -1952,6 +1952,11 @@ void frmMain::onConnectionDataReceived(QString data)
         if (m_smartUi)
             m_smartUi->setDetectedZ(tr("probe failed - check clip"));
         updateSmartUi();
+    } else if (m_smartProbeTouchOffPending && dataIsReset(data)) {
+        m_smartProbeTouchOffPending = false;
+        if (m_smartUi)
+            m_smartUi->setDetectedZ(tr("probe interrupted"));
+        updateSmartUi();
     }
 
     // Filter prereset responses

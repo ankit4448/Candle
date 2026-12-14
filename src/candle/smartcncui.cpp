@@ -484,11 +484,13 @@ QWidget *SmartCncUi::buildProbePage()
         buttonLayout->setSpacing(8);
 
         QLabel *title = new QLabel(caption, button);
+        title->setAttribute(Qt::WA_TransparentForMouseEvents);
         title->setProperty("muted", true);
         title->setStyleSheet("font-size:14px; font-weight:400;");
         buttonLayout->addWidget(title, 1);
 
         QLabel *number = new QLabel(QString::number(value, 'f', decimals), button);
+        number->setAttribute(Qt::WA_TransparentForMouseEvents);
         number->setObjectName(name + "Value");
         number->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
         number->setStyleSheet("font-size:23px; font-weight:700;");

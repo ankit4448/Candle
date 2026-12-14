@@ -462,74 +462,101 @@ QWidget *SmartCncUi::buildProbePage()
 {
     QWidget *page = new QWidget(this);
     QHBoxLayout *layout = new QHBoxLayout(page);
-    layout->setContentsMargins(10,10,10,10);
+    layout->setContentsMargins(10, 10, 10, 10);
     layout->setSpacing(10);
 
     QFrame *left = qobject_cast<QFrame *>(makeCard(page));
     left->setFixedWidth(430);
     QVBoxLayout *leftLayout = new QVBoxLayout(left);
-    leftLayout->setContentsMargins(12,10,12,10);
-    leftLayout->setSpacing(7);
+    leftLayout->setContentsMargins(10, 10, 10, 10);
+    leftLayout->setSpacing(8);
 
-    auto addField = [left](QGridLayout *grid, int row, const QString &caption,
-                           const QString &name, double value, double min, double max, int decimals) {
-        QLabel *label = new QLabel(caption, left);
-        label->setProperty("muted",true);
-        QDoubleSpinBox *spin = new QDoubleSpinBox(left);
-        spin->setObjectName(name);
-        spin->setRange(min,max);
-        spin->setDecimals(decimals);
-        spin->setValue(value);
-        spin->setKeyboardTracking(false);
-        spin->setMinimumHeight(40);
-        grid->addWidget(label,row,0);
-        grid->addWidget(spin,row,1);
+    auto makeNumericButton = [left](const QString &caption, const QString &name,
+                                    double value, int decimals, int minHeight) {
+        QPushButton *button = new QPushButton(left);
+        button->setObjectName(name);
+        button->setMinimumHeight(minHeight);
+        button->setProperty("numericValue", value);
+        button->setProperty("numericDecimals", decimals);
+        button->setStyleSheet("text-align:left; padding:0 14px;");
+
+        QHBoxLayout *buttonLayout = new QHBoxLayout(button);
+        buttonLayout->setContentsMargins(12, 4, 12, 4);
+        buttonLayout->setSpacing(8);
+
+        QLabel *title = new QLabel(caption, button);
+        title->setProperty("muted", true);
+        title->setStyleSheet("font-size:14px; font-weight:400;");
+        buttonLayout->addWidget(title, 1);
+
+        QLabel *number = new QLabel(QString::number(value, 'f', decimals), button);
+        number->setObjectName(name + "Value");
+        number->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        number->setStyleSheet("font-size:23px; font-weight:700;");
+        buttonLayout->addWidget(number);
+        return button;
     };
+
+    QPushButton *plate = makeNumericButton(
+        "Probe plate thickness (mm)", "btnProbePlate", 1.60, 2, 72);
+    leftLayout->addWidget(plate);
 
     QGridLayout *fields = new QGridLayout();
     fields->setHorizontalSpacing(8);
-    fields->setVerticalSpacing(5);
-    addField(fields,0,"Probe plate (mm)","spinPlate",1.60,0.1,20.0,2);
-    if (QDoubleSpinBox *plate = left->findChild<QDoubleSpinBox *>("spinPlate")) {
-        plate->setEnabled(false);
-        plate->setToolTip("Reserved for the single-point Z touch-off workflow. It will be enabled together with the validated probe and offset sequence.");
+    fields->setVerticalSpacing(8);
+    const struct {
+        const char *caption;
+        const char *name;
+        double value;
+        int decimals;
+        int row;
+        int col;
+    } inputs[] = {
+        {"Size X", "btnProbeSizeX", 100.0, 2, 0, 0},
+        {"Size Y", "btnProbeSizeY", 80.0, 2, 0, 1},
+        {"Points X", "btnProbePointsX", 10, 0, 1, 0},
+        {"Points Y", "btnProbePointsY", 8, 0, 1, 1},
+        {"Zt (mm)", "btnProbeZTop", 2.0, 2, 2, 0},
+        {"Zb (mm)", "btnProbeZBottom", -1.0, 2, 2, 1},
+        {"Feed", "btnProbeFeed", 50, 0, 3, 0}
+    };
+    for (const auto &input : inputs) {
+        QPushButton *button = makeNumericButton(
+            QString::fromLatin1(input.caption), QString::fromLatin1(input.name),
+            input.value, input.decimals, 84);
+        fields->addWidget(button, input.row, input.col);
     }
-    addField(fields,1,"PCB size X (mm)","spinSizeX",100.0,1,5000,2);
-    addField(fields,2,"PCB size Y (mm)","spinSizeY",80.0,1,5000,2);
-    addField(fields,3,"Points X","spinPointsX",10,2,10,0);
-    addField(fields,4,"Points Y","spinPointsY",8,2,8,0);
-    addField(fields,5,"Z top (mm)","spinZTop",2.0,-100,100,2);
-    addField(fields,6,"Z bottom (mm)","spinZBottom",-1.0,-100,100,2);
-    addField(fields,7,"Probe feed (mm/min)","spinProbeFeed",50,1,5000,0);
+
+    QPushButton *probeZ = makeButton("Probe Z", "btnProbeZ", left, "primary");
+    probeZ->setMinimumHeight(84);
+    probeZ->setStyleSheet("font-size:22px; font-weight:700;");
+    fields->addWidget(probeZ, 3, 1);
+    fields->setColumnStretch(0, 1);
+    fields->setColumnStretch(1, 1);
     leftLayout->addLayout(fields);
 
-    QCheckBox *useLoadedGcode = new QCheckBox("USE LOADED G-CODE BOUNDS", left);
-    useLoadedGcode->setObjectName("chkUseLoadedGcode");
-    useLoadedGcode->setChecked(true);
-    useLoadedGcode->setToolTip(
-        "Use the loaded G-code toolpath bounds for the height-map probing area. "
-        "Uncheck to enter a manual PCB size from the current work position.");
-    leftLayout->addWidget(useLoadedGcode);
-
-    QPushButton *probeZ=makeButton("PROBE Z","btnProbeZ",left);
-    leftLayout->addWidget(probeZ);
-    QLabel *detected = new QLabel("Detected Z: --",left);
+    QLabel *detected = new QLabel("Detected Z: not probed", left);
     detected->setObjectName("lblDetectedZ");
-    detected->setProperty("muted",true);
-    detected->setAlignment(Qt::AlignRight);
+    detected->setProperty("muted", true);
+    detected->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    detected->setStyleSheet("font-size:13px;");
     leftLayout->addWidget(detected);
     leftLayout->addStretch(1);
     layout->addWidget(left);
 
     QFrame *right = qobject_cast<QFrame *>(makeCard(page));
+    right->setFixedWidth(468);
     QVBoxLayout *rightLayout = new QVBoxLayout(right);
-    rightLayout->setContentsMargins(10,10,10,10);
+    rightLayout->setContentsMargins(10, 10, 10, 10);
+    rightLayout->setSpacing(8);
+
     QHBoxLayout *titleLayout = new QHBoxLayout();
-    QLabel *mapTitle = new QLabel("Height map (mm)",right);
-    mapTitle->setStyleSheet("font-size:17px; font-weight:700;");
-    QLabel *summary = new QLabel("Not probed",right);
+    QLabel *mapTitle = new QLabel("Height map (mm)", right);
+    mapTitle->setStyleSheet("font-size:16px; font-weight:700;");
+    QLabel *summary = new QLabel("0 of 80 points", right);
     summary->setObjectName("lblHeightMapSummary");
-    summary->setProperty("muted",true);
+    summary->setProperty("muted", true);
+    summary->setStyleSheet("font-size:13px;");
     titleLayout->addWidget(mapTitle);
     titleLayout->addStretch();
     titleLayout->addWidget(summary);
@@ -538,25 +565,35 @@ QWidget *SmartCncUi::buildProbePage()
     m_heightMapHost = new QWidget(right);
     m_heightMapHost->setObjectName("heightMapHost");
     QVBoxLayout *mapLayout = new QVBoxLayout(m_heightMapHost);
-    mapLayout->setContentsMargins(0,0,0,0);
-    rightLayout->addWidget(m_heightMapHost,1);
+    mapLayout->setContentsMargins(0, 0, 0, 0);
+    rightLayout->addWidget(m_heightMapHost, 1);
 
     QProgressBar *progress = new QProgressBar(right);
     progress->setObjectName("progressProbe");
-    progress->setRange(0,100);
+    progress->setRange(0, 100);
     progress->setValue(0);
+    progress->setTextVisible(false);
+    progress->setFixedHeight(10);
     rightLayout->addWidget(progress);
 
     QGridLayout *actions = new QGridLayout();
-    actions->setSpacing(7);
-    QPushButton *start = makeButton("START","btnProbeStart",right,"primary");
-    QPushButton *cancel = makeButton("CANCEL","btnProbeCancel",right);
-    QPushButton *apply = makeButton("APPLY","btnProbeApply",right);
-    QPushButton *clear = makeButton("CLEAR","btnProbeClear",right);
-    actions->addWidget(start,0,0); actions->addWidget(cancel,0,1);
-    actions->addWidget(apply,0,2); actions->addWidget(clear,0,3);
+    actions->setHorizontalSpacing(7);
+    actions->setVerticalSpacing(0);
+    const struct { const char *name; const char *text; const char *kind; } buttons[] = {
+        {"btnProbeStart", "Start", "primary"},
+        {"btnProbeCancel", "Cancel", ""},
+        {"btnProbeApply", "Apply", ""},
+        {"btnProbeClear", "Clear", ""}
+    };
+    for (int i = 0; i < 4; ++i) {
+        QPushButton *button = makeButton(
+            buttons[i].text, buttons[i].name, right, QString::fromLatin1(buttons[i].kind));
+        button->setMinimumHeight(84);
+        actions->addWidget(button, 0, i);
+    }
     rightLayout->addLayout(actions);
-    layout->addWidget(right,1);
+    layout->addWidget(right);
+
     return page;
 }
 
@@ -679,6 +716,30 @@ QPushButton *SmartCncUi::button(const QString &name) const { return findChild<QP
 QToolButton *SmartCncUi::navButton(const QString &name) const { return findChild<QToolButton *>(name); }
 QComboBox *SmartCncUi::combo(const QString &name) const { return findChild<QComboBox *>(name); }
 QDoubleSpinBox *SmartCncUi::spinBox(const QString &name) const { return findChild<QDoubleSpinBox *>(name); }
+
+double SmartCncUi::numericValue(const QString &name) const
+{
+    QPushButton *field = button(name);
+    return field ? field->property("numericValue").toDouble() : qQNaN();
+}
+
+void SmartCncUi::setNumericValue(const QString &name, double value)
+{
+    QPushButton *field = button(name);
+    if (!field)
+        return;
+    field->setProperty("numericValue", value);
+    const int decimals = field->property("numericDecimals").toInt();
+    if (QLabel *display = findChild<QLabel *>(name + "Value"))
+        display->setText(QString::number(value, 'f', decimals));
+}
+
+void SmartCncUi::setDetectedZ(const QString &text)
+{
+    if (QLabel *label = findChild<QLabel *>("lblDetectedZ"))
+        label->setText("Detected Z: " + text);
+}
+
 QListWidget *SmartCncUi::recentFilesList() const { return findChild<QListWidget *>("recentFilesList"); }
 
 bool SmartCncUi::visualizerPageActive() const

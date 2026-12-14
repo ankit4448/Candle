@@ -956,9 +956,9 @@ void SmartCncUi::showToolChangeDialog(bool hasJob, const QString &status, bool p
         layout->addWidget(title);
 
         QLabel *instructions = new QLabel(
-            tr("Spindle is off. Z is at the top and XY is at zero.\\n"
-               "1. Change the bit.\\n"
-               "2. Attach the probe clip and tap Probe Z.\\n"
+            tr("Spindle is off. Z is at the top and XY is at zero.\n"
+               "1. Change the bit.\n"
+               "2. Attach the probe clip and tap Probe Z.\n"
                "3. Remove the clip and tap Resume."), dialog);
         instructions->setObjectName("toolChangeInstructions");
         instructions->setWordWrap(true);

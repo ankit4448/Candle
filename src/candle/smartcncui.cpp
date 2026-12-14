@@ -1,0 +1,644 @@
+#include "smartcncui.h"
+
+#include <QComboBox>
+#include <QDoubleSpinBox>
+#include <QFrame>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QListWidget>
+#include <QListWidgetItem>
+#include <QProgressBar>
+#include <QPushButton>
+#include <QStackedWidget>
+#include <QVBoxLayout>
+#include <QFileInfo>
+#include <QHeaderView>
+#include <QTableView>
+#include <QSpinBox>
+#include <QSizePolicy>
+
+static const char *kLightStyle = R"(
+QWidget#smartCncRoot { background:#e9edf2; color:#111827; font-family:'Segoe UI',Arial,sans-serif; }
+QFrame#smartHeader, QFrame#smartNav { background:#ffffff; border:0; }
+QFrame#smartHeader { border-bottom:1px solid #c3ccd8; }
+QFrame#smartNav { border-right:1px solid #c3ccd8; }
+QFrame.smartCard { background:#ffffff; border:1px solid #c3ccd8; border-radius:12px; }
+QLabel { color:#111827; }
+QLabel[muted="true"] { color:#4b5563; }
+QPushButton { background:#ffffff; color:#111827; border:1px solid #c3ccd8; border-radius:13px; padding:7px 10px; font-size:16px; font-weight:600; }
+QPushButton:hover { border-color:#1d4ed8; }
+QPushButton:pressed { background:#dce5f1; }
+QPushButton:disabled { color:#9ca3af; background:#e5e7eb; border-color:#d1d5db; }
+QPushButton[primary="true"] { background:#1d4ed8; color:#ffffff; border-color:#1d4ed8; }
+QPushButton[danger="true"] { background:#c81e1e; color:#ffffff; border-color:#c81e1e; }
+QPushButton[nav="true"] { border:0; background:transparent; color:#4b5563; font-size:15px; }
+QPushButton[navActive="true"] { background:#1d4ed8; color:#ffffff; }
+QComboBox, QDoubleSpinBox, QSpinBox { background:#ffffff; color:#111827; border:1px solid #c3ccd8; border-radius:8px; padding:7px; min-height:28px; font-size:16px; }
+QListWidget, QTableView { background:#ffffff; color:#111827; border:1px solid #c3ccd8; border-radius:10px; alternate-background-color:#f5f7fa; font-size:16px; }
+QProgressBar { background:#eef1f6; border:0; border-radius:7px; min-height:13px; text-align:center; color:#111827; }
+QProgressBar::chunk { background:#1d4ed8; border-radius:7px; }
+)");
+
+static const char *kDarkStyle = R"(
+QWidget#smartCncRoot { background:#0f172a; color:#f8fafc; font-family:'Segoe UI',Arial,sans-serif; }
+QFrame#smartHeader, QFrame#smartNav { background:#1e293b; border:0; }
+QFrame#smartHeader { border-bottom:1px solid #3b4a61; }
+QFrame#smartNav { border-right:1px solid #3b4a61; }
+QFrame.smartCard { background:#1e293b; border:1px solid #3b4a61; border-radius:12px; }
+QLabel { color:#f8fafc; }
+QLabel[muted="true"] { color:#a5b4c8; }
+QPushButton { background:#273449; color:#f8fafc; border:1px solid #3b4a61; border-radius:13px; padding:7px 10px; font-size:16px; font-weight:600; }
+QPushButton:hover { border-color:#22d3ee; }
+QPushButton:pressed { background:#33445e; }
+QPushButton:disabled { color:#64748b; background:#1e293b; border-color:#334155; }
+QPushButton[primary="true"] { background:#22d3ee; color:#06222a; border-color:#22d3ee; }
+QPushButton[danger="true"] { background:#c81e1e; color:#ffffff; border-color:#c81e1e; }
+QPushButton[nav="true"] { border:0; background:transparent; color:#a5b4c8; font-size:15px; }
+QPushButton[navActive="true"] { background:#22d3ee; color:#06222a; }
+QComboBox, QDoubleSpinBox, QSpinBox { background:#1e293b; color:#f8fafc; border:1px solid #3b4a61; border-radius:8px; padding:7px; min-height:28px; font-size:16px; }
+QListWidget, QTableView { background:#1e293b; color:#f8fafc; border:1px solid #3b4a61; border-radius:10px; alternate-background-color:#273449; font-size:16px; }
+QProgressBar { background:#273449; border:0; border-radius:7px; min-height:13px; text-align:center; color:#f8fafc; }
+QProgressBar::chunk { background:#22d3ee; border-radius:7px; }
+)");
+
+SmartCncUi::SmartCncUi(QWidget *parent)
+    : QWidget(parent),
+      m_visualizerHost(nullptr),
+      m_heightMapHost(nullptr),
+      m_pages(nullptr),
+      m_dark(false)
+{
+    setObjectName("smartCncRoot");
+    setMinimumSize(1024, 600);
+    QVBoxLayout *root = new QVBoxLayout(this);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
+    buildHeader(root);
+    buildNavigationAndPages(root);
+    applyTheme(false);
+}
+
+QWidget *SmartCncUi::makeCard(QWidget *parent)
+{
+    QFrame *card = new QFrame(parent);
+    card->setProperty("class", "smartCard");
+    card->setObjectName("smartCard");
+    card->setFrameShape(QFrame::StyledPanel);
+    card->setStyleSheet("QFrame#smartCard { border-radius:12px; }");
+    return card;
+}
+
+QLabel *SmartCncUi::makeValueLabel(const QString &name, const QString &value, QWidget *parent)
+{
+    QLabel *label = new QLabel(value, parent);
+    label->setObjectName(name);
+    label->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    label->setStyleSheet("font:600 20px 'Consolas','Courier New',monospace;");
+    return label;
+}
+
+QPushButton *SmartCncUi::makeButton(const QString &text, const QString &name,
+                                    QWidget *parent, const QString &kind)
+{
+    QPushButton *button = new QPushButton(text, parent);
+    button->setObjectName(name);
+    button->setMinimumHeight(54);
+    if (kind == "primary") button->setProperty("primary", true);
+    if (kind == "danger") button->setProperty("danger", true);
+    if (kind == "nav") button->setProperty("nav", true);
+    return button;
+}
+
+void SmartCncUi::buildHeader(QVBoxLayout *root)
+{
+    QFrame *header = new QFrame(this);
+    header->setObjectName("smartHeader");
+    header->setFixedHeight(68);
+    QHBoxLayout *layout = new QHBoxLayout(header);
+    layout->setContentsMargins(10, 7, 10, 7);
+    layout->setSpacing(8);
+
+    QPushButton *power = makeButton(QString::fromUtf8("⏻"), "btnPower", header, "danger");
+    power->setFixedSize(56, 52);
+    power->setToolTip("Exit controller");
+    power->setStyleSheet("font-size:27px; padding:0;");
+    layout->addWidget(power);
+
+    QFrame *stateCard = qobject_cast<QFrame *>(makeCard(header));
+    stateCard->setFixedSize(150, 52);
+    stateCard->setStyleSheet("QFrame#smartCard { border:2px solid #22c55e; border-radius:10px; }");
+    QVBoxLayout *stateLayout = new QVBoxLayout(stateCard);
+    stateLayout->setContentsMargins(10, 4, 10, 4);
+    stateLayout->setSpacing(0);
+    QLabel *state = new QLabel("Not connected", stateCard);
+    state->setObjectName("lblMachineState");
+    state->setStyleSheet("font-size:17px; font-weight:700;");
+    QLabel *hint = new QLabel("Connect GRBL controller", stateCard);
+    hint->setObjectName("lblStateHint");
+    hint->setProperty("muted", true);
+    hint->setStyleSheet("font-size:10px;");
+    stateLayout->addWidget(state);
+    stateLayout->addWidget(hint);
+    layout->addWidget(stateCard);
+
+    const QString axes[] = {"X", "Y", "Z"};
+    for (int i = 0; i < 3; ++i) {
+        QFrame *axisCard = qobject_cast<QFrame *>(makeCard(header));
+        axisCard->setFixedSize(112, 52);
+        QHBoxLayout *axisLayout = new QHBoxLayout(axisCard);
+        axisLayout->setContentsMargins(9, 4, 9, 4);
+        axisLayout->setSpacing(5);
+        QLabel *axis = new QLabel(axes[i], axisCard);
+        axis->setStyleSheet("font-size:18px; font-weight:700; color:#1d4ed8;");
+        axisLayout->addWidget(axis);
+        QVBoxLayout *values = new QVBoxLayout();
+        values->setContentsMargins(0,0,0,0);
+        values->setSpacing(0);
+        QLabel *work = makeValueLabel(QString("lblWork%1").arg(axes[i]), "0.000", axisCard);
+        QLabel *machine = new QLabel("M 0.000", axisCard);
+        machine->setObjectName(QString("lblMachine%1").arg(axes[i]));
+        machine->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        machine->setProperty("muted", true);
+        machine->setStyleSheet("font:10px 'Consolas','Courier New',monospace;");
+        values->addWidget(work);
+        values->addWidget(machine);
+        axisLayout->addLayout(values, 1);
+        layout->addWidget(axisCard);
+    }
+
+    QLabel *loaded = new QLabel("No file loaded", header);
+    loaded->setObjectName("lblLoadedFile");
+    loaded->setMinimumWidth(95);
+    loaded->setMaximumWidth(145);
+    loaded->setWordWrap(false);
+    loaded->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
+    loaded->setProperty("muted", true);
+    loaded->setToolTip("Currently loaded G-code file");
+    layout->addWidget(loaded, 1);
+
+    QPushButton *stop = makeButton("E-STOP", "btnEmergencyStop", header, "danger");
+    stop->setFixedSize(128, 52);
+    stop->setToolTip("Software stop only. A hardware emergency-stop circuit is still required.");
+    layout->addWidget(stop);
+    root->addWidget(header);
+}
+
+void SmartCncUi::buildNavigationAndPages(QVBoxLayout *root)
+{
+    QWidget *body = new QWidget(this);
+    QHBoxLayout *bodyLayout = new QHBoxLayout(body);
+    bodyLayout->setContentsMargins(0, 0, 0, 0);
+    bodyLayout->setSpacing(0);
+
+    QFrame *nav = new QFrame(body);
+    nav->setObjectName("smartNav");
+    nav->setFixedWidth(96);
+    QVBoxLayout *navLayout = new QVBoxLayout(nav);
+    navLayout->setContentsMargins(6, 8, 6, 8);
+    navLayout->setSpacing(6);
+    const QStringList names = {"FILES", "JOG", "PROBE", "JOB", "SETTING"};
+    const QStringList glyphs = {"▣", "✥", "⌖", "▶", "⚙"};
+    for (int i = 0; i < names.size(); ++i) {
+        QPushButton *tab = makeButton(glyphs[i] + "\n" + names[i],
+                                      QString("nav%1").arg(names[i].toLower()), nav, "nav");
+        tab->setProperty("nav", true);
+        tab->setMinimumHeight(0);
+        tab->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+        tab->setStyleSheet("font-size:15px; font-weight:700; border-radius:14px;");
+        navLayout->addWidget(tab, 1);
+    }
+
+    m_pages = new QStackedWidget(body);
+    m_pages->setObjectName("smartPages");
+    m_pages->addWidget(buildFilesPage());
+    m_pages->addWidget(buildJogPage());
+    m_pages->addWidget(buildProbePage());
+    m_pages->addWidget(buildJobPage());
+    m_pages->addWidget(buildSettingsPage());
+    m_pages->setCurrentIndex(3);
+
+    bodyLayout->addWidget(nav);
+    bodyLayout->addWidget(m_pages, 1);
+    root->addWidget(body, 1);
+    showPage(3);
+}
+
+QWidget *SmartCncUi::buildFilesPage()
+{
+    QWidget *page = new QWidget(this);
+    QVBoxLayout *layout = new QVBoxLayout(page);
+    layout->setContentsMargins(10, 10, 10, 10);
+    layout->setSpacing(10);
+
+    QFrame *storage = qobject_cast<QFrame *>(makeCard(page));
+    storage->setFixedHeight(84);
+    QHBoxLayout *storageLayout = new QHBoxLayout(storage);
+    storageLayout->setContentsMargins(18, 10, 18, 10);
+    QVBoxLayout *titleLayout = new QVBoxLayout();
+    QLabel *title = new QLabel("G-code files", storage);
+    title->setStyleSheet("font-size:22px; font-weight:700;");
+    QLabel *sub = new QLabel("Select a local CNC program to load", storage);
+    sub->setProperty("muted", true);
+    titleLayout->addWidget(title);
+    titleLayout->addWidget(sub);
+    storageLayout->addLayout(titleLayout, 1);
+    storageLayout->addWidget(makeButton("OPEN FILE", "btnOpenFile", storage, "primary"));
+    layout->addWidget(storage);
+
+    QFrame *listCard = qobject_cast<QFrame *>(makeCard(page));
+    QVBoxLayout *listLayout = new QVBoxLayout(listCard);
+    listLayout->setContentsMargins(12, 10, 12, 10);
+    QLabel *recentTitle = new QLabel("Recent programs", listCard);
+    recentTitle->setStyleSheet("font-size:17px; font-weight:700;");
+    listLayout->addWidget(recentTitle);
+    QListWidget *list = new QListWidget(listCard);
+    list->setObjectName("recentFilesList");
+    list->setAlternatingRowColors(true);
+    listLayout->addWidget(list, 1);
+    listLayout->addWidget(makeButton("LOAD SELECTED FILE", "btnLoadRecent", listCard, "primary"));
+    layout->addWidget(listCard, 1);
+    return page;
+}
+
+QWidget *SmartCncUi::buildJogPage()
+{
+    QWidget *page = new QWidget(this);
+    QHBoxLayout *layout = new QHBoxLayout(page);
+    layout->setContentsMargins(10, 10, 10, 10);
+    layout->setSpacing(10);
+
+    QFrame *left = qobject_cast<QFrame *>(makeCard(page));
+    left->setFixedWidth(538);
+    QVBoxLayout *leftLayout = new QVBoxLayout(left);
+    leftLayout->setContentsMargins(10, 10, 10, 10);
+    leftLayout->setSpacing(9);
+
+    QGridLayout *pad = new QGridLayout();
+    pad->setSpacing(7);
+    const struct { const char *name; const char *text; int row; int col; } pads[] = {
+        {"btnJogNW","↖",0,0},{"btnJogYPlus","Y+",0,1},{"btnJogNE","↗",0,2},{"btnJogZPlus","Z+",0,3},
+        {"btnJogXMinus","X−",1,0},{"btnJogStop","STOP",1,1},{"btnJogXPlus","X+",1,2},{"btnJogZMinus","Z−",1,3},
+        {"btnJogSW","↙",2,0},{"btnJogYMinus","Y−",2,1},{"btnJogSE","↘",2,2},{"btnJogSafeZ","SAFE Z",2,3}
+    };
+    for (const auto &p : pads) {
+        QPushButton *b = makeButton(p.text, p.name, left);
+        b->setMinimumHeight(94);
+        if (QString(p.name) == "btnJogStop") b->setProperty("danger", true);
+        pad->addWidget(b, p.row, p.col);
+    }
+    leftLayout->addLayout(pad, 1);
+
+    QGridLayout *steps = new QGridLayout();
+    steps->setHorizontalSpacing(8);
+    steps->setVerticalSpacing(5);
+    QLabel *xyLabel = new QLabel("Step XY", left);
+    xyLabel->setProperty("muted", true);
+    QLabel *zLabel = new QLabel("Step Z", left);
+    zLabel->setProperty("muted", true);
+    QComboBox *xy = new QComboBox(left); xy->setObjectName("comboStepXY");
+    xy->addItems({"0.01","0.1","1","5","10"}); xy->setCurrentText("1");
+    QComboBox *z = new QComboBox(left); z->setObjectName("comboStepZ");
+    z->addItems({"0.01","0.1","1","5"}); z->setCurrentText("0.1");
+    QLabel *feedLabel = new QLabel("Feed (mm/min)", left); feedLabel->setProperty("muted", true);
+    QComboBox *feed = new QComboBox(left); feed->setObjectName("comboJogFeed");
+    feed->addItems({"100","250","500","800","1000","1500","2000"}); feed->setCurrentText("500");
+    steps->addWidget(xyLabel,0,0); steps->addWidget(xy,0,1);
+    steps->addWidget(zLabel,0,2); steps->addWidget(z,0,3);
+    steps->addWidget(feedLabel,1,0,1,2); steps->addWidget(feed,1,2,1,2);
+    leftLayout->addLayout(steps);
+    layout->addWidget(left);
+
+    QFrame *right = qobject_cast<QFrame *>(makeCard(page));
+    QVBoxLayout *rightLayout = new QVBoxLayout(right);
+    rightLayout->setContentsMargins(10,10,10,10);
+    rightLayout->setSpacing(9);
+    QGridLayout *controls = new QGridLayout();
+    controls->setSpacing(9);
+    const struct { const char *name; const char *text; const char *kind; } actions[] = {
+        {"btnHome","HOME",""},{"btnUnlock","UNLOCK",""},{"btnReset","RESET",""},
+        {"btnSpindle","SPINDLE OFF",""},{"btnZeroZ","ZERO Z",""},{"btnZeroXY","ZERO XY",""}
+    };
+    int n=0;
+    for (const auto &a : actions) {
+        QPushButton *b=makeButton(a.text,a.name,right,a.kind);
+        b->setMinimumHeight(92);
+        controls->addWidget(b,n/2,n%2);
+        ++n;
+    }
+    rightLayout->addLayout(controls);
+    QPushButton *goZero = makeButton("RETURN TO XY ZERO","btnGoXYZero",right,"primary");
+    goZero->setMinimumHeight(74);
+    rightLayout->addWidget(goZero);
+    QLabel *note = new QLabel("Hold a direction button to jog. Step size and feed are applied to the existing GRBL jog engine.",right);
+    note->setWordWrap(true);
+    note->setProperty("muted",true);
+    note->setStyleSheet("font-size:12px;");
+    rightLayout->addWidget(note);
+    rightLayout->addStretch(1);
+    layout->addWidget(right,1);
+    return page;
+}
+
+QWidget *SmartCncUi::buildProbePage()
+{
+    QWidget *page = new QWidget(this);
+    QHBoxLayout *layout = new QHBoxLayout(page);
+    layout->setContentsMargins(10,10,10,10);
+    layout->setSpacing(10);
+
+    QFrame *left = qobject_cast<QFrame *>(makeCard(page));
+    left->setFixedWidth(430);
+    QVBoxLayout *leftLayout = new QVBoxLayout(left);
+    leftLayout->setContentsMargins(12,10,12,10);
+    leftLayout->setSpacing(7);
+
+    auto addField = [left](QGridLayout *grid, int row, const QString &caption,
+                           const QString &name, double value, double min, double max, int decimals) {
+        QLabel *label = new QLabel(caption, left);
+        label->setProperty("muted",true);
+        QDoubleSpinBox *spin = new QDoubleSpinBox(left);
+        spin->setObjectName(name);
+        spin->setRange(min,max);
+        spin->setDecimals(decimals);
+        spin->setValue(value);
+        spin->setKeyboardTracking(false);
+        spin->setMinimumHeight(40);
+        grid->addWidget(label,row,0);
+        grid->addWidget(spin,row,1);
+    };
+
+    QGridLayout *fields = new QGridLayout();
+    fields->setHorizontalSpacing(8);
+    fields->setVerticalSpacing(5);
+    addField(fields,0,"Probe plate (mm)","spinPlate",1.60,0.1,20.0,2);
+    addField(fields,1,"PCB size X (mm)","spinSizeX",100.0,1,5000,2);
+    addField(fields,2,"PCB size Y (mm)","spinSizeY",80.0,1,5000,2);
+    addField(fields,3,"Points X","spinPointsX",10,2,40,0);
+    addField(fields,4,"Points Y","spinPointsY",8,2,40,0);
+    addField(fields,5,"Z top (mm)","spinZTop",2.0,-100,100,2);
+    addField(fields,6,"Z bottom (mm)","spinZBottom",-1.0,-100,100,2);
+    addField(fields,7,"Probe feed (mm/min)","spinProbeFeed",50,1,5000,0);
+    leftLayout->addLayout(fields);
+
+    QPushButton *probeZ=makeButton("PROBE Z","btnProbeZ",left);
+    leftLayout->addWidget(probeZ);
+    QLabel *detected = new QLabel("Detected Z: --",left);
+    detected->setObjectName("lblDetectedZ");
+    detected->setProperty("muted",true);
+    detected->setAlignment(Qt::AlignRight);
+    leftLayout->addWidget(detected);
+    leftLayout->addStretch(1);
+    layout->addWidget(left);
+
+    QFrame *right = qobject_cast<QFrame *>(makeCard(page));
+    QVBoxLayout *rightLayout = new QVBoxLayout(right);
+    rightLayout->setContentsMargins(10,10,10,10);
+    QHBoxLayout *titleLayout = new QHBoxLayout();
+    QLabel *mapTitle = new QLabel("Height map (mm)",right);
+    mapTitle->setStyleSheet("font-size:17px; font-weight:700;");
+    QLabel *summary = new QLabel("Not probed",right);
+    summary->setObjectName("lblHeightMapSummary");
+    summary->setProperty("muted",true);
+    titleLayout->addWidget(mapTitle);
+    titleLayout->addStretch();
+    titleLayout->addWidget(summary);
+    rightLayout->addLayout(titleLayout);
+
+    m_heightMapHost = new QWidget(right);
+    m_heightMapHost->setObjectName("heightMapHost");
+    QVBoxLayout *mapLayout = new QVBoxLayout(m_heightMapHost);
+    mapLayout->setContentsMargins(0,0,0,0);
+    rightLayout->addWidget(m_heightMapHost,1);
+
+    QProgressBar *progress = new QProgressBar(right);
+    progress->setObjectName("progressProbe");
+    progress->setRange(0,100);
+    progress->setValue(0);
+    rightLayout->addWidget(progress);
+
+    QGridLayout *actions = new QGridLayout();
+    actions->setSpacing(7);
+    QPushButton *start = makeButton("START","btnProbeStart",right,"primary");
+    QPushButton *cancel = makeButton("CANCEL","btnProbeCancel",right);
+    QPushButton *apply = makeButton("APPLY","btnProbeApply",right);
+    QPushButton *clear = makeButton("CLEAR","btnProbeClear",right);
+    actions->addWidget(start,0,0); actions->addWidget(cancel,0,1);
+    actions->addWidget(apply,0,2); actions->addWidget(clear,0,3);
+    rightLayout->addLayout(actions);
+    layout->addWidget(right,1);
+    return page;
+}
+
+QWidget *SmartCncUi::buildJobPage()
+{
+    QWidget *page = new QWidget(this);
+    QHBoxLayout *layout = new QHBoxLayout(page);
+    layout->setContentsMargins(10,10,10,10);
+    layout->setSpacing(10);
+
+    QFrame *visualizerCard = qobject_cast<QFrame *>(makeCard(page));
+    QVBoxLayout *visualizerLayout = new QVBoxLayout(visualizerCard);
+    visualizerLayout->setContentsMargins(3,3,3,3);
+    QLabel *fileName = new QLabel("No file loaded",visualizerCard);
+    fileName->setObjectName("lblJobFile");
+    fileName->setStyleSheet("font-size:16px; font-weight:700;");
+    visualizerLayout->addWidget(fileName);
+    m_visualizerHost = new QWidget(visualizerCard);
+    m_visualizerHost->setObjectName("visualizerHost");
+    QVBoxLayout *hostLayout = new QVBoxLayout(m_visualizerHost);
+    hostLayout->setContentsMargins(0,0,0,0);
+    visualizerLayout->addWidget(m_visualizerHost,1);
+    QLabel *visualizerHint = new QLabel("Original Candle toolpath visualizer",visualizerCard);
+    visualizerHint->setProperty("muted",true);
+    visualizerHint->setStyleSheet("font-size:11px;");
+    visualizerLayout->addWidget(visualizerHint);
+    layout->addWidget(visualizerCard, 3);
+
+    QFrame *right = qobject_cast<QFrame *>(makeCard(page));
+    right->setFixedWidth(370);
+    QVBoxLayout *rightLayout = new QVBoxLayout(right);
+    rightLayout->setContentsMargins(12,12,12,12);
+    rightLayout->setSpacing(10);
+
+    QHBoxLayout *progressInfo = new QHBoxLayout();
+    QLabel *percent = new QLabel("0%",right);
+    percent->setObjectName("lblJobPercent");
+    percent->setStyleSheet("font-size:38px; font-weight:700;");
+    QLabel *time = new QLabel("Ready",right);
+    time->setObjectName("lblJobTime");
+    time->setProperty("muted",true);
+    progressInfo->addWidget(percent);
+    progressInfo->addStretch();
+    progressInfo->addWidget(time);
+    rightLayout->addLayout(progressInfo);
+    QProgressBar *progress = new QProgressBar(right);
+    progress->setObjectName("progressJob");
+    progress->setRange(0,100);
+    progress->setValue(0);
+    rightLayout->addWidget(progress);
+
+    QPushButton *start = makeButton("START JOB","btnJobStart",right,"primary");
+    start->setMinimumHeight(104);
+    start->setStyleSheet("font-size:27px; font-weight:700;");
+    rightLayout->addWidget(start);
+    QGridLayout *pause = new QGridLayout();
+    pause->setSpacing(8);
+    pause->addWidget(makeButton("PAUSE","btnJobPause",right),0,0);
+    pause->addWidget(makeButton("RESUME","btnJobResume",right),0,1);
+    rightLayout->addLayout(pause);
+    QPushButton *abort = makeButton("ABORT","btnJobAbort",right,"danger");
+    abort->setMinimumHeight(70);
+    rightLayout->addWidget(abort);
+    QGridLayout *extras = new QGridLayout();
+    extras->setSpacing(8);
+    QPushButton *check = makeButton("CHECK AREA","btnCheckArea",right);
+    QPushButton *tool = makeButton("TOOL CHANGE","btnToolChange",right);
+    check->setEnabled(false);
+    tool->setEnabled(false);
+    check->setToolTip("Area-check motion needs a separately validated routine.");
+    tool->setToolTip("Tool-change workflow will be connected after the M6 sequence is validated.");
+    extras->addWidget(check,0,0);
+    extras->addWidget(tool,0,1);
+    rightLayout->addLayout(extras);
+    rightLayout->addStretch(1);
+    layout->addWidget(right);
+    return page;
+}
+
+QWidget *SmartCncUi::buildSettingsPage()
+{
+    QWidget *page = new QWidget(this);
+    QVBoxLayout *layout = new QVBoxLayout(page);
+    layout->setContentsMargins(10,10,10,10);
+    layout->setSpacing(12);
+
+    QLabel *title = new QLabel("Appearance",page);
+    title->setStyleSheet("font-size:20px; font-weight:700;");
+    layout->addWidget(title);
+
+    QGridLayout *themes = new QGridLayout();
+    themes->setSpacing(12);
+    QPushButton *light = makeButton("LIGHT WORKSHOP","btnThemeLight",page);
+    QPushButton *dark = makeButton("NAVY CYAN","btnThemeDark",page);
+    light->setMinimumHeight(180);
+    dark->setMinimumHeight(180);
+    light->setStyleSheet("font-size:23px; font-weight:700; background:#ffffff; color:#111827;");
+    dark->setStyleSheet("font-size:23px; font-weight:700; background:#1e293b; color:#f8fafc;");
+    themes->addWidget(light,0,0);
+    themes->addWidget(dark,0,1);
+    layout->addLayout(themes);
+    QPushButton *maintenance = makeButton("MAINTENANCE","btnMaintenance",page);
+    maintenance->setMinimumHeight(86);
+    maintenance->setEnabled(false);
+    maintenance->setToolTip("Engineer authentication and maintenance workflow will be added in the next integration step.");
+    layout->addWidget(maintenance);
+    layout->addStretch(1);
+    return page;
+}
+
+QWidget *SmartCncUi::visualizerHost() const { return m_visualizerHost; }
+QWidget *SmartCncUi::heightMapHost() const { return m_heightMapHost; }
+QPushButton *SmartCncUi::button(const QString &name) const { return findChild<QPushButton *>(name); }
+QComboBox *SmartCncUi::combo(const QString &name) const { return findChild<QComboBox *>(name); }
+QListWidget *SmartCncUi::recentFilesList() const { return findChild<QListWidget *>("recentFilesList"); }
+
+void SmartCncUi::showPage(int page)
+{
+    if (!m_pages || page < 0 || page >= m_pages->count()) return;
+    m_pages->setCurrentIndex(page);
+    const QString names[] = {"files","jog","probe","job","setting"};
+    for (int i=0;i<5;++i) {
+        QPushButton *tab = button(QString("nav%1").arg(names[i]));
+        if (tab) {
+            tab->setProperty("navActive", i == page);
+            tab->style()->unpolish(tab);
+            tab->style()->polish(tab);
+        }
+    }
+}
+
+void SmartCncUi::setStatus(const QString &status, const QString &hint, bool connected)
+{
+    QLabel *state = findChild<QLabel *>("lblMachineState");
+    QLabel *stateHint = findChild<QLabel *>("lblStateHint");
+    if (state) state->setText(status);
+    if (stateHint) stateHint->setText(hint);
+    QFrame *card = findChild<QFrame *>("smartCard");
+    Q_UNUSED(card)
+    // Use a clear status border; alarm states remain visually distinct.
+    QWidget *stateWidget = state ? state->parentWidget() : nullptr;
+    if (stateWidget) {
+        const bool alarm = status.contains("Alarm", Qt::CaseInsensitive) ||
+                           status.contains("Door", Qt::CaseInsensitive) ||
+                           status.contains("Error", Qt::CaseInsensitive);
+        stateWidget->setStyleSheet(QString("QFrame#smartCard { border:2px solid %1; border-radius:10px; }")
+            .arg(alarm ? "#dc2626" : connected ? "#16a34a" : "#9ca3af"));
+    }
+}
+
+void SmartCncUi::setCoordinates(double wx, double wy, double wz,
+                                double mx, double my, double mz)
+{
+    const QString vals[] = {QString::number(wx,'f',3),QString::number(wy,'f',3),QString::number(wz,'f',3)};
+    const QString machines[] = {QString("M %1").arg(mx,0,'f',3),QString("M %1").arg(my,0,'f',3),QString("M %1").arg(mz,0,'f',3)};
+    const QString axes[] = {"X","Y","Z"};
+    for(int i=0;i<3;++i) {
+        QLabel *work = findChild<QLabel *>(QString("lblWork%1").arg(axes[i]));
+        QLabel *machine = findChild<QLabel *>(QString("lblMachine%1").arg(axes[i]));
+        if(work) work->setText(vals[i]);
+        if(machine) machine->setText(machines[i]);
+    }
+}
+
+void SmartCncUi::setLoadedFile(const QString &fileName, int lineCount)
+{
+    QString display = fileName.isEmpty() ? "No file loaded" : QFileInfo(fileName).fileName();
+    QLabel *loaded = findChild<QLabel *>("lblLoadedFile");
+    QLabel *jobFile = findChild<QLabel *>("lblJobFile");
+    if(loaded) loaded->setText(display);
+    if(jobFile) jobFile->setText(fileName.isEmpty() ? display : QString("%1  •  %2 lines").arg(display).arg(qMax(0,lineCount)));
+}
+
+void SmartCncUi::setJobProgress(int percent, const QString &timeText)
+{
+    percent = qBound(0, percent, 100);
+    if (QProgressBar *progress = findChild<QProgressBar *>("progressJob")) progress->setValue(percent);
+    if (QLabel *label = findChild<QLabel *>("lblJobPercent")) label->setText(QString("%1%").arg(percent));
+    if (QLabel *time = findChild<QLabel *>("lblJobTime")) time->setText(timeText);
+}
+
+void SmartCncUi::setRecentFiles(const QStringList &paths)
+{
+    QListWidget *list = recentFilesList();
+    if (!list) return;
+    list->clear();
+    for (const QString &path : paths) {
+        if (path.isEmpty()) continue;
+        QListWidgetItem *item = new QListWidgetItem(QFileInfo(path).fileName(), list);
+        item->setData(Qt::UserRole, path);
+        item->setToolTip(path);
+    }
+    if (list->count() == 0) {
+        QListWidgetItem *item = new QListWidgetItem("No recent G-code files", list);
+        item->setFlags(Qt::NoItemFlags);
+    }
+}
+
+void SmartCncUi::setSpindleActive(bool active)
+{
+    QPushButton *button = this->button("btnSpindle");
+    if(button) button->setText(active ? "SPINDLE ON" : "SPINDLE OFF");
+}
+
+void SmartCncUi::setHeightMapSummary(const QString &summary, int percent)
+{
+    if (QLabel *label = findChild<QLabel *>("lblHeightMapSummary")) label->setText(summary);
+    if (QProgressBar *progress = findChild<QProgressBar *>("progressProbe")) progress->setValue(qBound(0,percent,100));
+}
+
+void SmartCncUi::applyTheme(bool dark)
+{
+    m_dark = dark;
+    setStyleSheet(dark ? QString::fromUtf8(kDarkStyle) : QString::fromUtf8(kLightStyle));
+}

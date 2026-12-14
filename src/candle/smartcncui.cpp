@@ -1,6 +1,7 @@
 #include "smartcncui.h"
 
 #include <QComboBox>
+#include <QCheckBox>
 #include <QDoubleSpinBox>
 #include <QFrame>
 #include <QGridLayout>
@@ -498,6 +499,14 @@ QWidget *SmartCncUi::buildProbePage()
     addField(fields,6,"Z bottom (mm)","spinZBottom",-1.0,-100,100,2);
     addField(fields,7,"Probe feed (mm/min)","spinProbeFeed",50,1,5000,0);
     leftLayout->addLayout(fields);
+
+    QCheckBox *useLoadedGcode = new QCheckBox("USE LOADED G-CODE BOUNDS", left);
+    useLoadedGcode->setObjectName("chkUseLoadedGcode");
+    useLoadedGcode->setChecked(true);
+    useLoadedGcode->setToolTip(
+        "Use the loaded G-code toolpath bounds for the height-map probing area. "
+        "Uncheck to enter a manual PCB size from the current work position.");
+    leftLayout->addWidget(useLoadedGcode);
 
     QPushButton *probeZ=makeButton("PROBE Z","btnProbeZ",left);
     leftLayout->addWidget(probeZ);

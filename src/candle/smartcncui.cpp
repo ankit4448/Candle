@@ -7,6 +7,7 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QList>
 #include <QListWidget>
 #include <QListWidgetItem>
 #include <QProgressBar>
@@ -359,12 +360,12 @@ QWidget *SmartCncUi::buildJogPage()
     QGridLayout *pad = new QGridLayout();
     pad->setSpacing(8);
     const struct { const char *name; const char *text; int row; int col; } pads[] = {
-        {"btnJogNW", "↖", 0, 0}, {"btnJogYPlus", "↑\\nY+", 0, 1},
-        {"btnJogNE", "↗", 0, 2}, {"btnJogZPlus", "↑\\nZ+", 0, 3},
-        {"btnJogXMinus", "←\\nX−", 1, 0}, {"btnJogStop", "STOP", 1, 1},
-        {"btnJogXPlus", "X+\\n→", 1, 2}, {"btnJogSafeZ", "Safe Z", 1, 3},
-        {"btnJogSW", "↙", 2, 0}, {"btnJogYMinus", "↓\\nY−", 2, 1},
-        {"btnJogSE", "↘", 2, 2}, {"btnJogZMinus", "↓\\nZ−", 2, 3}
+        {"btnJogNW", "↖", 0, 0}, {"btnJogYPlus", "↑\nY+", 0, 1},
+        {"btnJogNE", "↗", 0, 2}, {"btnJogZPlus", "↑\nZ+", 0, 3},
+        {"btnJogXMinus", "←\nX−", 1, 0}, {"btnJogStop", "STOP", 1, 1},
+        {"btnJogXPlus", "X+\n→", 1, 2}, {"btnJogSafeZ", "Safe Z", 1, 3},
+        {"btnJogSW", "↙", 2, 0}, {"btnJogYMinus", "↓\nY−", 2, 1},
+        {"btnJogSE", "↘", 2, 2}, {"btnJogZMinus", "↓\nZ−", 2, 3}
     };
     for (const auto &item : pads) {
         const QString kind = QString(item.name) == "btnJogStop"

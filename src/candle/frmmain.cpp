@@ -2369,6 +2369,27 @@ void frmMain::onConnectionDataReceived(QString data)
 
                 QString uncomment = GcodePreprocessorUtils::removeComment(ca.command).toUpper();
 
+                if (m_smartMotionSequence != SmartMotionNone &&
+                    ca.command.trimmed().compare(
+                        m_smartMotionCompletionCommand, Qt::CaseInsensitive) == 0) {
+                    if (response.contains("error", Qt::CaseInsensitive)) {
+                        const SmartMotionSequence failedSequence = m_smartMotionSequence;
+                        m_smartMotionSequence = SmartMotionNone;
+                        m_smartMotionCompletionCommand.clear();
+                        m_smartMotionAwaitingIdle = false;
+                        m_smartToolChangePending = false;
+                        m_queue.clear();
+                        if (m_smartUi)
+                            m_smartUi->showToast(
+                                failedSequence == SmartMotionAreaCheck
+                                    ? tr("Area check failed - reset may be required")
+                                    : tr("Tool-change positioning failed"));
+                        grblReset();
+                    } else {
+                        m_smartMotionAwaitingIdle = true;
+                    }
+                }
+
                 // TODO: remove/rework
                 // Store current coordinate system
                 if (uncomment == "$G") {

@@ -9,6 +9,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QStringList>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QListWidget>
@@ -118,7 +119,8 @@ static bool showSmartNumericKeypad(QWidget *parent, const QString &title,
             display->setStyleSheet("border:2px solid #c81e1e;");
             return;
         }
-        *selectedValue = value;
+        const double scale = qPow(10.0, decimals);
+        *selectedValue = qRound64(value * scale) / scale;
         dialog.accept();
     });
 
@@ -792,7 +794,8 @@ void frmMain::updateSmartUi()
         softStop->setEnabled(connected);
     if (QPushButton *probeStart = m_smartUi->button("btnProbeStart"))
         probeStart->setEnabled(machineIdle && m_senderState == SenderStopped &&
-                               !m_sdRun && !m_heightMapMode && lineCount > 0);
+                               !m_sdRun && !m_heightMapMode &&
+                               !m_smartProbeTouchOffPending && lineCount > 0);
     const bool canEditProbe = m_senderState == SenderStopped && !m_sdRun && !m_heightMapMode;
     const QStringList probeFields = {
         "btnProbePlate", "btnProbeSizeX", "btnProbeSizeY", "btnProbePointsX",

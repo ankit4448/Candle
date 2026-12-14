@@ -161,8 +161,10 @@ void frmMain::initSmartUi()
     bindZJog("btnJogZPlus", true);
     bindZJog("btnJogZMinus", false);
 
-    connect(m_smartUi->button("btnJogStop"), &QPushButton::clicked,
-            this, &frmMain::on_cmdStop_clicked);
+    connect(m_smartUi->button("btnJogStop"), &QPushButton::clicked, this, [this] {
+        if (m_currentConnection && m_currentConnection->isConnected())
+            on_cmdStop_clicked();
+    });
     if (QPushButton *safeZ = m_smartUi->button("btnJogSafeZ")) {
         safeZ->setEnabled(false);
         safeZ->setToolTip(tr("Safe height must be configured and verified before enabling this move."));
@@ -378,9 +380,10 @@ void frmMain::updateSmartUi()
         totalPoints > 0 ? QString("%1 / %2 points").arg(probed).arg(totalPoints) : tr("Not probed"),
         probePercent);
 
-    if (QPushButton *pause = m_smartUi->button("btnJobPause"))
-        pause->setText((m_senderState == SenderPausing || m_senderState == SenderPaused)
-                       ? tr("PAUSING") : tr("PAUSE"));
+    if (QPushButton *pause = m_smartUi->button("btnJobPause")) {
+        pause->setText(m_senderState == SenderPaused ? tr("PAUSED") :
+                       m_senderState == SenderPausing ? tr("PAUSING") : tr("PAUSE"));
+    }
     if (QPushButton *resume = m_smartUi->button("btnJobResume"))
         resume->setEnabled(m_senderState == SenderPausing || m_senderState == SenderPaused ||
                            m_senderState == SenderChangingTool);

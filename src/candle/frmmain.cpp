@@ -5918,6 +5918,12 @@ void frmMain::updateHeightMapGrid(double arg1)
 
 void frmMain::resizeTableHeightMapSections()
 {
+    if (m_smartUi) {
+        ui->tblHeightMap->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+        ui->tblHeightMap->verticalHeader()->setDefaultSectionSize(38);
+        return;
+    }
+
     if (ui->tblHeightMap->horizontalHeader()->defaultSectionSize()
             * ui->tblHeightMap->horizontalHeader()->count() < ui->glwVisualizer->width())
         ui->tblHeightMap->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch); else {

@@ -206,6 +206,8 @@ void frmMain::initVariables()
     m_currentConnection = nullptr;
     m_smartUi = nullptr;
     m_smartProbeTouchOffPending = false;
+    m_smartProbeOffsetPending = false;
+    m_smartProbeOffsetCompletionCommand.clear();
     m_smartProbePlateThickness = 0.0;
     m_smartMotionSequence = SmartMotionNone;
     m_smartMotionCompletionCommand.clear();
@@ -2369,6 +2371,32 @@ void frmMain::onConnectionDataReceived(QString data)
 
                 QString uncomment = GcodePreprocessorUtils::removeComment(ca.command).toUpper();
 
+                if (m_smartProbeOffsetPending) {
+                    const bool offsetComplete =
+                        ca.command.trimmed().compare(
+                            m_smartProbeOffsetCompletionCommand, Qt::CaseInsensitive) == 0;
+                    if (response.contains("error", Qt::CaseInsensitive)) {
+                        m_smartProbeOffsetPending = false;
+                        m_smartProbeOffsetCompletionCommand.clear();
+                        m_smartToolChangeProbed = false;
+                        if (m_smartUi)
+                            m_smartUi->setDetectedZ(tr("Z offset failed - controller reset"));
+                        grblReset();
+                    } else if (offsetComplete) {
+                        m_smartProbeOffsetPending = false;
+                        m_smartProbeOffsetCompletionCommand.clear();
+                        if (m_smartToolChangeReady) {
+                            m_smartToolChangeProbed = true;
+                            if (m_smartUi)
+                                m_smartUi->updateToolChangeDialog(
+                                    m_smartToolChangeHasJob,
+                                    tr("Z zero is set for the new bit. Remove the probe clip."),
+                                    true);
+                        }
+                        updateSmartUi();
+                    }
+                }
+
                 if (m_smartMotionSequence != SmartMotionNone) {
                     const bool isSequenceCompletion =
                         ca.command.trimmed().compare(
@@ -2501,19 +2529,20 @@ void frmMain::onConnectionDataReceived(QString data)
                                 // the plate is removed.
                                 const QString setWorkZ = QString("G21G90G92Z%1")
                                     .arg(m_smartProbePlateThickness, 0, 'f', 3);
-                                sendCommand(setWorkZ, -1, m_settings->showUICommands());
-                                sendCommand(m_settings->units() ? "G20" : "G21",
-                                            -1, m_settings->showUICommands());
-                                restoreParserState();
+                                QStringList offsetCommands;
+                                offsetCommands << setWorkZ
+                                               << (m_settings->units() ? "G20" : "G21");
+                                if (!m_storedParserStatus.trimmed().isEmpty())
+                                    offsetCommands << m_storedParserStatus.trimmed();
 
-                                if (m_smartToolChangeReady) {
-                                    m_smartToolChangeProbed = true;
-                                    if (m_smartUi)
-                                        m_smartUi->updateToolChangeDialog(
-                                            m_smartToolChangeHasJob,
-                                            tr("Z zero is set for the new bit. Remove the probe clip."),
-                                            true);
-                                }
+                                m_smartProbeOffsetPending = true;
+                                m_smartProbeOffsetCompletionCommand = offsetCommands.last();
+                                if (m_smartToolChangeReady && m_smartUi)
+                                    m_smartUi->updateToolChangeDialog(
+                                        m_smartToolChangeHasJob,
+                                        tr("Probe contact found. Applying Z offset..."),
+                                        false);
+                                sendCommands(offsetCommands.join("\\n"), -1);
                             } else {
                                 if (m_smartUi)
                                     m_smartUi->setDetectedZ(tr("probe failed"));
@@ -4652,8 +4681,11 @@ void frmMain::loadPlugins()
 
 void frmMain::grblReset()
 {
-    const bool smartProbeWasPending = m_smartProbeTouchOffPending;
+    const bool smartProbeWasPending =
+        m_smartProbeTouchOffPending || m_smartProbeOffsetPending;
     m_smartProbeTouchOffPending = false;
+    m_smartProbeOffsetPending = false;
+    m_smartProbeOffsetCompletionCommand.clear();
     m_smartMotionSequence = SmartMotionNone;
     m_smartMotionCompletionCommand.clear();
     m_smartMotionAwaitingIdle = false;

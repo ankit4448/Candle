@@ -441,6 +441,8 @@ QWidget *SmartCncUi::buildProbePage()
     fields->setHorizontalSpacing(8);
     fields->setVerticalSpacing(5);
     addField(fields,0,"Probe plate (mm)","spinPlate",1.60,0.1,20.0,2);
+    if (QDoubleSpinBox *plate = left->findChild<QDoubleSpinBox *>("spinPlate"))
+        plate->setToolTip("Reserved for the single-point Z touch-off workflow; it is not applied to the height-map grid yet.");
     addField(fields,1,"PCB size X (mm)","spinSizeX",100.0,1,5000,2);
     addField(fields,2,"PCB size Y (mm)","spinSizeY",80.0,1,5000,2);
     addField(fields,3,"Points X","spinPointsX",10,2,10,0);

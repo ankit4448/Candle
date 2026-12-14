@@ -2,9 +2,13 @@
 #include "ui_frmmain.h"
 #include "smartcncui.h"
 
-#include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
+#include <QDialog>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QLineEdit>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QListWidget>
@@ -22,6 +26,104 @@
 #include <QStatusBar>
 #include <QVBoxLayout>
 #include <QtMath>
+
+static bool showSmartNumericKeypad(QWidget *parent, const QString &title,
+                                       double currentValue, int decimals,
+                                       double minimum, double maximum,
+                                       double *selectedValue)
+{
+    if (!selectedValue)
+        return false;
+
+    QDialog dialog(parent);
+    dialog.setWindowFlags(Qt::Dialog | Qt::FramelessWindowHint);
+    dialog.setWindowModality(Qt::ApplicationModal);
+    dialog.setFixedSize(360, 450);
+    dialog.setStyleSheet(
+        "QDialog { background:palette(window); border:2px solid palette(mid); border-radius:14px; }"
+        "QLabel#keypadTitle { font-size:18px; font-weight:700; }"
+        "QLineEdit { font:700 26px 'Consolas','Courier New',monospace; padding:8px; }"
+        "QPushButton { min-height:58px; font-size:20px; font-weight:600; }");
+
+    QVBoxLayout *layout = new QVBoxLayout(&dialog);
+    layout->setContentsMargins(16, 14, 16, 16);
+    layout->setSpacing(10);
+
+    QLabel *heading = new QLabel(title, &dialog);
+    heading->setObjectName("keypadTitle");
+    layout->addWidget(heading);
+
+    QLineEdit *display = new QLineEdit(
+        QString::number(currentValue, 'f', decimals), &dialog);
+    display->setReadOnly(true);
+    display->setAlignment(Qt::AlignRight);
+    display->setMinimumHeight(54);
+    layout->addWidget(display);
+
+    bool typed = false;
+    const QStringList keys = {
+        "1", "2", "3", "4", "5", "6", "7", "8", "9", "-", "0", "."
+    };
+    QGridLayout *keyGrid = new QGridLayout();
+    keyGrid->setSpacing(7);
+    for (int i = 0; i < keys.size(); ++i) {
+        const QString key = keys.at(i);
+        QPushButton *button = new QPushButton(key, &dialog);
+        if (key == "-" && minimum >= 0.0)
+            button->setEnabled(false);
+        if (key == "." && decimals == 0)
+            button->setEnabled(false);
+        keyGrid->addWidget(button, i / 3, i % 3);
+        QObject::connect(button, &QPushButton::clicked, &dialog,
+                         [display, &typed, key, decimals, minimum] {
+            if (!typed) {
+                display->clear();
+                typed = true;
+            }
+            QString value = display->text();
+            if (key == "-") {
+                if (minimum < 0.0 && value.isEmpty())
+                    display->setText("-");
+            } else if (key == ".") {
+                if (decimals > 0 && !value.contains('.'))
+                    display->setText(value.isEmpty() || value == "-" ? value + "0." : value + ".");
+            } else if (value.size() < 12) {
+                display->setText(value + key);
+            }
+        });
+    }
+    layout->addLayout(keyGrid, 1);
+
+    QGridLayout *actions = new QGridLayout();
+    actions->setSpacing(7);
+    QPushButton *cancel = new QPushButton(QObject::tr("Cancel"), &dialog);
+    QPushButton *clear = new QPushButton(QObject::tr("Clear"), &dialog);
+    QPushButton *enter = new QPushButton(QObject::tr("Enter"), &dialog);
+    enter->setProperty("primary", true);
+    actions->addWidget(cancel, 0, 0);
+    actions->addWidget(clear, 0, 1);
+    actions->addWidget(enter, 0, 2);
+    layout->addLayout(actions);
+
+    QObject::connect(cancel, &QPushButton::clicked, &dialog, &QDialog::reject);
+    QObject::connect(clear, &QPushButton::clicked, &dialog, [display, &typed] {
+        display->clear();
+        typed = true;
+    });
+    QObject::connect(enter, &QPushButton::clicked, &dialog,
+                     [display, &dialog, selectedValue, minimum, maximum] {
+        bool ok = false;
+        const double value = display->text().toDouble(&ok);
+        if (!ok || !qIsFinite(value) || value < minimum || value > maximum) {
+            display->setStyleSheet("border:2px solid #c81e1e;");
+            return;
+        }
+        *selectedValue = value;
+        dialog.accept();
+    });
+
+    return dialog.exec() == QDialog::Accepted;
+}
 
 void frmMain::initSmartUi()
 {
@@ -261,99 +363,101 @@ void frmMain::initSmartUi()
             close();
     });
 
-    // Probe controls configure Candle's own height-map model and generated probe program.
-    auto spin = [this](const char *name) {
-        return m_smartUi->findChild<QDoubleSpinBox *>(name);
+    // Probe controls follow the uploaded PROBE screen: tap a value field to edit it.
+    const struct {
+        const char *button;
+        const char *caption;
+        double minimum;
+        double maximum;
+        int decimals;
+    } numericFields[] = {
+        {"btnProbePlate", "Probe plate thickness (mm)", 0.1, 20.0, 2},
+        {"btnProbeSizeX", "PCB size X (mm)", 1.0, 5000.0, 2},
+        {"btnProbeSizeY", "PCB size Y (mm)", 1.0, 5000.0, 2},
+        {"btnProbePointsX", "Points X (2 to 10)", 2.0, 10.0, 0},
+        {"btnProbePointsY", "Points Y (2 to 8)", 2.0, 8.0, 0},
+        {"btnProbeZTop", "Zt (mm)", 0.01, 100.0, 2},
+        {"btnProbeZBottom", "Zb (mm)", -100.0, -0.01, 2},
+        {"btnProbeFeed", "Probe feed (mm/min)", 1.0, 5000.0, 0}
     };
-    QCheckBox *useLoadedGcode = m_smartUi->findChild<QCheckBox *>("chkUseLoadedGcode");
-    if (useLoadedGcode) {
-        connect(useLoadedGcode, &QCheckBox::toggled, this, [this](bool useLoaded) {
-            if (QDoubleSpinBox *sizeX = m_smartUi->spinBox("spinSizeX"))
-                sizeX->setEnabled(!useLoaded && m_senderState == SenderStopped && !m_sdRun);
-            if (QDoubleSpinBox *sizeY = m_smartUi->spinBox("spinSizeY"))
-                sizeY->setEnabled(!useLoaded && m_senderState == SenderStopped && !m_sdRun);
+    for (const auto &field : numericFields) {
+        QPushButton *button = m_smartUi->button(field.button);
+        if (!button)
+            continue;
+        connect(button, &QPushButton::clicked, this,
+                [this, buttonName = QString::fromLatin1(field.button),
+                 caption = QString::fromLatin1(field.caption),
+                 minimum = field.minimum, maximum = field.maximum,
+                 decimals = field.decimals] {
+            if (m_senderState != SenderStopped || m_sdRun || m_heightMapMode)
+                return;
+            double selected = m_smartUi->numericValue(buttonName);
+            if (showSmartNumericKeypad(this, caption, selected, decimals,
+                                       minimum, maximum, &selected))
+                m_smartUi->setNumericValue(buttonName, selected);
         });
     }
 
-    connect(m_smartUi->button("btnProbeStart"), &QPushButton::clicked, this, [this, spin, useLoadedGcode] {
+    connect(m_smartUi->button("btnProbeStart"), &QPushButton::clicked, this, [this] {
         if (!m_currentConnection || !m_currentConnection->isConnected()) {
             QMessageBox::warning(this, tr("Probe"), tr("Connect to the GRBL controller first."));
             return;
         }
-        if (m_senderState != SenderStopped || m_sdRun || m_deviceState != DeviceIdle) {
+        if (m_senderState != SenderStopped || m_sdRun || m_deviceState != DeviceIdle ||
+            m_heightMapMode) {
             QMessageBox::warning(this, tr("Probe"),
-                tr("The machine must be connected and in GRBL Idle state before probing."));
+                tr("The machine must be connected, in GRBL Idle state, and outside a probing cycle."));
             return;
         }
-
         if (m_programModel.rowCount() <= 1) {
             QMessageBox::warning(this, tr("Probe"),
-                tr("Load the G-code program before creating its height map. Loading a new program resets previous probe data."));
+                tr("Load the G-code program before probing. Loading a new program resets previous height-map data."));
             showSmartPage(0);
             return;
         }
 
-        double originX = toMetric(ui->txtWPosX->value());
-        double originY = toMetric(ui->txtWPosY->value());
-        double sizeX = spin("spinSizeX")->value();
-        double sizeY = spin("spinSizeY")->value();
-        const bool useLoadedBounds = useLoadedGcode && useLoadedGcode->isChecked();
+        const double sizeX = m_smartUi->numericValue("btnProbeSizeX");
+        const double sizeY = m_smartUi->numericValue("btnProbeSizeY");
+        const double zTop = m_smartUi->numericValue("btnProbeZTop");
+        const double zBottom = m_smartUi->numericValue("btnProbeZBottom");
+        const double probeFeed = m_smartUi->numericValue("btnProbeFeed");
+        const int pointsX = qRound(m_smartUi->numericValue("btnProbePointsX"));
+        const int pointsY = qRound(m_smartUi->numericValue("btnProbePointsY"));
+        const double originX = toMetric(ui->txtWPosX->value());
+        const double originY = toMetric(ui->txtWPosY->value());
 
-        if (useLoadedBounds) {
-            const QVector3D lower = m_codeDrawer->getViewLowerBounds();
-            const QVector3D ranges = m_codeDrawer->getViewRanges();
-            if (!qIsFinite(lower.x()) || !qIsFinite(lower.y()) ||
-                !qIsFinite(ranges.x()) || !qIsFinite(ranges.y()) ||
-                ranges.x() <= 0.0 || ranges.y() <= 0.0) {
-                QMessageBox::warning(this, tr("Probe"),
-                    tr("The loaded G-code does not contain a valid XY toolpath area."));
-                return;
-            }
-            originX = lower.x();
-            originY = lower.y();
-            sizeX = ranges.x();
-            sizeY = ranges.y();
-        }
-
-        const double zTop = spin("spinZTop")->value();
-        const double zBottom = spin("spinZBottom")->value();
-        const double probeFeed = spin("spinProbeFeed")->value();
-        const int pointsX = spin("spinPointsX")->value();
-        const int pointsY = spin("spinPointsY")->value();
-
-        if (!qIsFinite(sizeX) || !qIsFinite(sizeY) ||
-            sizeX <= 0.0 || sizeY <= 0.0 || probeFeed <= 0.0 ||
-            pointsX < 2 || pointsY < 2) {
-            QMessageBox::warning(this, tr("Probe"), tr("Check the PCB size, grid points and probe feed."));
+        if (!qIsFinite(sizeX) || !qIsFinite(sizeY) || sizeX <= 0.0 || sizeY <= 0.0 ||
+            pointsX < 2 || pointsX > 10 || pointsY < 2 || pointsY > 8 ||
+            probeFeed <= 0.0) {
+            QMessageBox::warning(this, tr("Probe"),
+                tr("Check PCB size, grid point count and probe feed values."));
             return;
         }
         if (zTop <= 0.0 || zBottom >= 0.0 || zTop <= zBottom) {
             QMessageBox::warning(this, tr("Probe"),
-                tr("Z top must be above the PCB work zero, and Z bottom must be below it."));
+                tr("Zt must be positive and Zb must be negative, relative to PCB work zero."));
             return;
         }
 
-        const QString areaText = useLoadedBounds
-            ? tr("loaded G-code bounds")
-            : tr("manual PCB size");
         const QString confirmText = tr(
-            "Start PCB height-map probing (%1 x %2 points) using %3, area %4 x %5 mm "
-            "from XY (%6, %7)? Z travel: %8 to %9 mm at %10 mm/min. "
-            "Make sure the probe clip is connected and the board is secured.")
-            .arg(pointsX).arg(pointsY).arg(areaText)
+            "Start PCB height-map probing (%1 x %2 points)?\\n"
+            "Area: %3 x %4 mm from current XY position (%5, %6).\\n"
+            "Z travel: %7 to %8 mm at %9 mm/min.\\n"
+            "Make sure the probe clip is connected and the PCB is secured.")
+            .arg(pointsX).arg(pointsY)
             .arg(sizeX, 0, 'f', 2).arg(sizeY, 0, 'f', 2)
             .arg(originX, 0, 'f', 2).arg(originY, 0, 'f', 2)
             .arg(zTop, 0, 'f', 2).arg(zBottom, 0, 'f', 2)
             .arg(probeFeed, 0, 'f', 0);
         if (QMessageBox::question(this, tr("Confirm probing"), confirmText,
-                                  QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+                                  QMessageBox::Yes | QMessageBox::No,
+                                  QMessageBox::No) != QMessageBox::Yes)
             return;
 
-        // Re-check the live machine state after the confirmation dialog.
         if (!m_currentConnection || !m_currentConnection->isConnected() ||
             m_senderState != SenderStopped || m_sdRun || m_deviceState != DeviceIdle) {
             QMessageBox::warning(this, tr("Probe"),
-                tr("Machine state changed. Return to Idle before starting the probe cycle."));
+                tr("Machine state changed. Return to Idle before starting probing."));
             return;
         }
 
@@ -376,10 +480,9 @@ void frmMain::initSmartUi()
 
         newHeightmap();
         if (m_currentModel != &m_probeModel) {
-            QMessageBox::warning(this, tr("Probe"), tr("Candle could not enter height-map mode."));
+            QMessageBox::warning(this, tr("Probe"), tr("Candle could not prepare the height-map program."));
             return;
         }
-
         if (m_deviceState != DeviceIdle || m_senderState != SenderStopped || m_sdRun) {
             QMessageBox::warning(this, tr("Probe"),
                 tr("Machine state changed while preparing the probe program. No probe commands were started."));
@@ -390,12 +493,51 @@ void frmMain::initSmartUi()
         showSmartPage(2);
         updateSmartUi();
     });
+
+    connect(m_smartUi->button("btnProbeZ"), &QPushButton::clicked, this, [this] {
+        if (!m_currentConnection || !m_currentConnection->isConnected()) {
+            QMessageBox::warning(this, tr("Probe Z"), tr("Connect to the GRBL controller first."));
+            return;
+        }
+        if (m_senderState != SenderStopped || m_sdRun || m_heightMapMode ||
+            m_deviceState != DeviceIdle) {
+            QMessageBox::warning(this, tr("Probe Z"),
+                tr("The machine must be connected and in GRBL Idle state."));
+            return;
+        }
+
+        const double plate = m_smartUi->numericValue("btnProbePlate");
+        const double feed = m_smartUi->numericValue("btnProbeFeed");
+        if (!qIsFinite(plate) || plate <= 0.0 || !qIsFinite(feed) || feed <= 0.0)
+            return;
+
+        const QString confirmText = tr(
+            "Probe Z down by up to 10 mm at %1 mm/min?\\n"
+            "Place the %2 mm probe plate on the PCB and attach the probe clip.")
+            .arg(feed, 0, 'f', 0).arg(plate, 0, 'f', 2);
+        if (QMessageBox::question(this, tr("Confirm Z touch-off"), confirmText,
+                                  QMessageBox::Yes | QMessageBox::No,
+                                  QMessageBox::No) != QMessageBox::Yes)
+            return;
+
+        if (!m_currentConnection || !m_currentConnection->isConnected() ||
+            m_senderState != SenderStopped || m_sdRun || m_deviceState != DeviceIdle)
+            return;
+
+        m_smartProbePlateThickness = plate;
+        m_smartProbeTouchOffPending = true;
+        m_smartUi->setDetectedZ(tr("probing..."));
+        const QString command = QString("G21G91G38.2Z-10F%1").arg(feed, 0, 'f', 0);
+        sendCommand(command, -1, m_settings->showUICommands());
+    });
+
     connect(m_smartUi->button("btnProbeCancel"), &QPushButton::clicked, this, [this] {
         if (m_heightMapMode && m_senderState != SenderStopped)
             on_cmdFileAbort_clicked();
         else if (m_heightMapMode)
             on_cmdFileReset_clicked();
     });
+
     connect(m_smartUi->button("btnProbeApply"), &QPushButton::clicked, this, [this] {
         if (!m_heightMapMode || m_senderState != SenderStopped || m_sdRun) {
             QMessageBox::information(this, tr("Height map"),
@@ -422,7 +564,7 @@ void frmMain::initSmartUi()
 
         if (m_programModel.rowCount() <= 1) {
             QMessageBox::information(this, tr("Height map"),
-                tr("Height map is ready. Load a G-code program before applying compensation."));
+                tr("Load a G-code program before applying compensation."));
             ui->cmdHeightMapMode->setChecked(false);
             showSmartPage(0);
             return;
@@ -433,6 +575,7 @@ void frmMain::initSmartUi()
             ui->chkHeightMapUse->click();
         showSmartPage(3);
     });
+
     connect(m_smartUi->button("btnProbeClear"), &QPushButton::clicked, this, [this] {
         if (m_senderState != SenderStopped || m_sdRun) {
             QMessageBox::warning(this, tr("Height map"),
@@ -441,16 +584,9 @@ void frmMain::initSmartUi()
         }
         if (!m_heightMapMode)
             ui->cmdHeightMapMode->setChecked(true);
-        on_cmdFileReset_clicked();
+        newHeightmap();
         updateSmartUi();
     });
-
-    // Single-point touch-off is deliberately disabled until the probe-success
-    // response and plate-thickness offset sequence is implemented and tested.
-    if (QPushButton *probeZ = m_smartUi->button("btnProbeZ")) {
-        probeZ->setEnabled(false);
-        probeZ->setToolTip(tr("Single-point touch-off will be enabled after its probe-result and offset sequence is validated."));
-    }
 
     // Job controls route through Candle's existing sender state machine.
     connect(m_smartUi->button("btnJobStart"), &QPushButton::clicked, this, [this] {

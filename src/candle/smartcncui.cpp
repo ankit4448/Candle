@@ -733,7 +733,7 @@ QWidget *SmartCncUi::buildSettingsPage()
         QPushButton *button = new QPushButton(page);
         button->setObjectName(name);
         button->setCheckable(true);
-        button->setMinimumHeight(220);
+        button->setFixedHeight(220);
         button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 
         QVBoxLayout *cardLayout = new QVBoxLayout(button);
@@ -817,11 +817,16 @@ void SmartCncUi::updateThemeCardSelection()
         const bool selected = (i == 1) == m_dark;
         card->setChecked(selected);
         card->setProperty("selectedTheme", selected);
+        const QString cardBackground = i == 0
+            ? (m_dark ? "#273449" : "#eef1f6")
+            : (m_dark ? "#1e293b" : "#eef1f6");
         card->setStyleSheet(QString(
-            "QPushButton { background:transparent; border:3px solid %1; border-radius:14px; padding:0; }"
+            "QPushButton { background:%3; border:3px solid %1; border-radius:14px; padding:0; }"
             "QPushButton:checked { border:3px solid %2; }"
             "QPushButton:pressed { background:palette(midlight); }")
-                .arg(selected ? selectedBorder : idleBorder, selectedBorder));
+                .arg(selected ? selectedBorder : idleBorder, selectedBorder, cardBackground));
+        if (QLabel *indicator = findChild<QLabel *>(names.at(i) + "Selected"))
+            indicator->setVisible(selected);
     }
 }
 

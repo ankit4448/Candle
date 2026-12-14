@@ -462,6 +462,8 @@ void frmMain::initSmartUi()
             return;
         }
 
+        if (QPushButton *apply = m_smartUi->button("btnProbeApply"))
+            apply->setText(tr("Apply"));
         if (!m_heightMapMode)
             ui->cmdHeightMapMode->setChecked(true);
 
@@ -573,6 +575,8 @@ void frmMain::initSmartUi()
         ui->cmdHeightMapMode->setChecked(false);
         if (!ui->chkHeightMapUse->isChecked() && ui->chkHeightMapUse->isEnabled())
             ui->chkHeightMapUse->click();
+        if (QPushButton *apply = m_smartUi->button("btnProbeApply"))
+            apply->setText(tr("Applied"));
         showSmartPage(3);
     });
 
@@ -587,6 +591,8 @@ void frmMain::initSmartUi()
         newHeightmap();
         if (m_heightMapMode)
             ui->cmdHeightMapMode->setChecked(false);
+        if (QPushButton *apply = m_smartUi->button("btnProbeApply"))
+            apply->setText(tr("Apply"));
         updateSmartUi();
     });
 

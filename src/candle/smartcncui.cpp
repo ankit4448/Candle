@@ -305,12 +305,22 @@ QWidget *SmartCncUi::buildFilesPage()
     QVBoxLayout *titleLayout = new QVBoxLayout();
     QLabel *title = new QLabel("G-code files", storage);
     title->setStyleSheet("font-size:22px; font-weight:700;");
-    QLabel *sub = new QLabel("Select a local CNC program to load", storage);
+    QLabel *sub = new QLabel(
+        "TEMPORARY LAPTOP TEST MODE  •  Choose a G-code file from this computer",
+        storage);
     sub->setProperty("muted", true);
     titleLayout->addWidget(title);
     titleLayout->addWidget(sub);
     storageLayout->addLayout(titleLayout, 1);
-    storageLayout->addWidget(makeButton("OPEN FILE", "btnOpenFile", storage, "primary"));
+
+    QPushButton *addLocalFile = makeButton(
+        "ADD LOCAL FILE", "btnOpenFile", storage, "primary");
+    addLocalFile->setMinimumWidth(190);
+    addLocalFile->setToolTip(
+        "Temporary laptop testing: select a G-code file from this computer "
+        "and load it into Candle. The final Raspberry Pi version will list files "
+        "stored on the Pi.");
+    storageLayout->addWidget(addLocalFile);
     layout->addWidget(storage);
 
     QFrame *listCard = qobject_cast<QFrame *>(makeCard(page));

@@ -602,77 +602,106 @@ QWidget *SmartCncUi::buildJobPage()
 {
     QWidget *page = new QWidget(this);
     QHBoxLayout *layout = new QHBoxLayout(page);
-    layout->setContentsMargins(10,10,10,10);
+    layout->setContentsMargins(10, 10, 10, 10);
     layout->setSpacing(10);
 
+    // Left: retain Candle's native OpenGL toolpath visualizer.
     QFrame *visualizerCard = qobject_cast<QFrame *>(makeCard(page));
+    visualizerCard->setFixedWidth(528);
     QVBoxLayout *visualizerLayout = new QVBoxLayout(visualizerCard);
-    visualizerLayout->setContentsMargins(3,3,3,3);
-    QLabel *fileName = new QLabel("No file loaded",visualizerCard);
+    visualizerLayout->setContentsMargins(10, 10, 10, 10);
+    visualizerLayout->setSpacing(7);
+
+    QLabel *fileName = new QLabel("No file loaded", visualizerCard);
     fileName->setObjectName("lblJobFile");
-    fileName->setStyleSheet("font-size:16px; font-weight:700;");
+    fileName->setStyleSheet("font-size:18px; font-weight:700;");
+    fileName->setMinimumHeight(24);
     visualizerLayout->addWidget(fileName);
+
     m_visualizerHost = new QWidget(visualizerCard);
     m_visualizerHost->setObjectName("visualizerHost");
     QVBoxLayout *hostLayout = new QVBoxLayout(m_visualizerHost);
-    hostLayout->setContentsMargins(0,0,0,0);
-    visualizerLayout->addWidget(m_visualizerHost,1);
-    QLabel *visualizerHint = new QLabel("Original Candle toolpath visualizer",visualizerCard);
-    visualizerHint->setProperty("muted",true);
-    visualizerHint->setStyleSheet("font-size:11px;");
-    visualizerLayout->addWidget(visualizerHint);
-    layout->addWidget(visualizerCard, 3);
+    hostLayout->setContentsMargins(0, 0, 0, 0);
+    hostLayout->setSpacing(0);
+    visualizerLayout->addWidget(m_visualizerHost, 1);
 
-    QFrame *right = qobject_cast<QFrame *>(makeCard(page));
+    QLabel *metadata = new QLabel("149.8 x 88.9 mm    Height map: off    Buffer 0", visualizerCard);
+    metadata->setObjectName("lblJobMetadata");
+    metadata->setProperty("muted", true);
+    metadata->setStyleSheet("font-size:11px; font-family:'Consolas','Courier New',monospace;");
+    metadata->setMinimumHeight(18);
+    visualizerLayout->addWidget(metadata);
+    layout->addWidget(visualizerCard);
+
+    // Right: exact five-stage control stack from the supplied HTML.
+    QWidget *right = new QWidget(page);
     right->setFixedWidth(370);
     QVBoxLayout *rightLayout = new QVBoxLayout(right);
-    rightLayout->setContentsMargins(12,12,12,12);
+    rightLayout->setContentsMargins(0, 0, 0, 0);
     rightLayout->setSpacing(10);
 
+    QFrame *progressCard = qobject_cast<QFrame *>(makeCard(right));
+    progressCard->setFixedHeight(112);
+    QVBoxLayout *progressLayout = new QVBoxLayout(progressCard);
+    progressLayout->setContentsMargins(18, 12, 18, 12);
+    progressLayout->setSpacing(8);
+
     QHBoxLayout *progressInfo = new QHBoxLayout();
-    QLabel *percent = new QLabel("0%",right);
+    QLabel *percent = new QLabel("0%", progressCard);
     percent->setObjectName("lblJobPercent");
-    percent->setStyleSheet("font-size:38px; font-weight:700;");
-    QLabel *time = new QLabel("Ready",right);
+    percent->setStyleSheet("font-size:40px; font-weight:700;");
+    QLabel *time = new QLabel("Estimated --", progressCard);
     time->setObjectName("lblJobTime");
-    time->setProperty("muted",true);
+    time->setProperty("muted", true);
+    time->setStyleSheet("font-size:13px;");
     progressInfo->addWidget(percent);
     progressInfo->addStretch();
     progressInfo->addWidget(time);
-    rightLayout->addLayout(progressInfo);
-    QProgressBar *progress = new QProgressBar(right);
-    progress->setObjectName("progressJob");
-    progress->setRange(0,100);
-    progress->setValue(0);
-    rightLayout->addWidget(progress);
+    progressLayout->addLayout(progressInfo);
 
-    QPushButton *start = makeButton("START JOB","btnJobStart",right,"primary");
-    start->setMinimumHeight(104);
-    start->setStyleSheet("font-size:27px; font-weight:700;");
+    QProgressBar *progress = new QProgressBar(progressCard);
+    progress->setObjectName("progressJob");
+    progress->setRange(0, 100);
+    progress->setValue(0);
+    progress->setTextVisible(false);
+    progress->setFixedHeight(14);
+    progressLayout->addWidget(progress);
+    rightLayout->addWidget(progressCard);
+
+    QPushButton *start = makeButton("START JOB", "btnJobStart", right, "primary");
+    start->setFixedHeight(120);
+    start->setStyleSheet("font-size:30px; font-weight:700;");
     rightLayout->addWidget(start);
+
     QGridLayout *pause = new QGridLayout();
-    pause->setSpacing(8);
-    pause->addWidget(makeButton("PAUSE","btnJobPause",right),0,0);
-    pause->addWidget(makeButton("RESUME","btnJobResume",right),0,1);
+    pause->setSpacing(10);
+    QPushButton *pauseButton = makeButton("PAUSE", "btnJobPause", right);
+    QPushButton *resumeButton = makeButton("RESUME", "btnJobResume", right);
+    pauseButton->setFixedHeight(80);
+    resumeButton->setFixedHeight(80);
+    pauseButton->setStyleSheet("font-size:22px;");
+    resumeButton->setStyleSheet("font-size:22px;");
+    pause->addWidget(pauseButton, 0, 0);
+    pause->addWidget(resumeButton, 0, 1);
     rightLayout->addLayout(pause);
-    QPushButton *abort = makeButton("ABORT","btnJobAbort",right,"danger");
-    abort->setMinimumHeight(70);
+
+    QPushButton *abort = makeButton("ABORT", "btnJobAbort", right, "danger");
+    abort->setFixedHeight(80);
+    abort->setStyleSheet("font-size:22px;");
     rightLayout->addWidget(abort);
-    QPushButton *spindle = makeButton("SPINDLE OFF", "btnSpindle", right);
-    spindle->setMinimumHeight(54);
-    rightLayout->addWidget(spindle);
+
     QGridLayout *extras = new QGridLayout();
-    extras->setSpacing(8);
-    QPushButton *check = makeButton("CHECK AREA","btnCheckArea",right);
-    QPushButton *tool = makeButton("TOOL CHANGE","btnToolChange",right);
-    check->setEnabled(false);
-    tool->setEnabled(false);
-    check->setToolTip("Area-check motion needs a separately validated routine.");
-    tool->setToolTip("Tool-change workflow will be connected after the M6 sequence is validated.");
-    extras->addWidget(check,0,0);
-    extras->addWidget(tool,0,1);
+    extras->setSpacing(10);
+    QPushButton *check = makeButton("CHECK AREA", "btnCheckArea", right);
+    QPushButton *tool = makeButton("CHANGE TOOL", "btnToolChange", right);
+    check->setFixedHeight(80);
+    tool->setFixedHeight(80);
+    check->setStyleSheet("font-size:20px;");
+    tool->setStyleSheet("font-size:20px;");
+    extras->addWidget(check, 0, 0);
+    extras->addWidget(tool, 0, 1);
     rightLayout->addLayout(extras);
-    rightLayout->addStretch(1);
+
     layout->addWidget(right);
     return page;
 }
@@ -854,6 +883,15 @@ void SmartCncUi::setJobProgress(int percent, const QString &timeText)
     }
     if (QLabel *time = findChild<QLabel *>("lblJobTime"))
         if (time->text() != timeText) time->setText(timeText);
+}
+
+void SmartCncUi::setJobMetadata(const QString &sizeText,
+                                const QString &heightMapText, int buffer)
+{
+    const QString value = QString("%1    Height map: %2    Buffer %3")
+        .arg(sizeText, heightMapText).arg(qMax(0, buffer));
+    if (QLabel *label = findChild<QLabel *>("lblJobMetadata"))
+        if (label->text() != value) label->setText(value);
 }
 
 void SmartCncUi::setRecentFiles(const QStringList &paths)

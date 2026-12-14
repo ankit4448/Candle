@@ -341,6 +341,8 @@ private:
     Ui::frmMain *ui;
     SmartCncUi *m_smartUi;
     bool m_smartProbeTouchOffPending;
+    bool m_smartProbeOffsetPending;
+    QString m_smartProbeOffsetCompletionCommand;
     double m_smartProbePlateThickness;
     SmartMotionSequence m_smartMotionSequence;
     QString m_smartMotionCompletionCommand;

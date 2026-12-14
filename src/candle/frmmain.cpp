@@ -30,6 +30,9 @@
 #include <memory>
 #include <QClipboard>
 #include <QStyleFactory>
+#include <QToolBar>
+#include <QDockWidget>
+#include <QStatusBar>
 #include "frmmain.h"
 #include "theme.h"
 #include "ui_frmmain.h"
@@ -73,6 +76,7 @@ frmMain::frmMain(QWidget *parent) : QMainWindow(parent), ui(new Ui::frmMain)
     loadSettings();
     setSenderState(SenderStopped);
     updateControlsState();
+    initSmartUi();
 
     // Handle cli file loading
     if (qApp->arguments().count() > 1 && isGCodeFile(qApp->arguments().last())) {
@@ -200,6 +204,7 @@ void frmMain::initVariables()
 
     // Connection
     m_currentConnection = nullptr;
+    m_smartUi = nullptr;
 }
 
 void frmMain::initUi()
@@ -1496,7 +1501,7 @@ void frmMain::on_chkHeightMapUse_clicked(bool checked)
 
         ui->chkHeightMapUse->setChecked(false);
 
-        ui->glwVisualizer->setUpdatesEnabled(!isMinimized() && ui->dockVisualizer->isVisible());
+        ui->glwVisualizer->setUpdatesEnabled(!isMinimized() && (m_smartUi ? m_smartUi->isVisible() : ui->dockVisualizer->isVisible()));
 
         return;
     } else {                                        // Restore original program
@@ -1923,6 +1928,7 @@ void frmMain::on_mnuViewPanels_aboutToShow()
 
 void frmMain::on_dockVisualizer_visibilityChanged(bool visible)
 {
+    if (m_smartUi) visible = m_smartUi->isVisible();
     ui->glwVisualizer->setUpdatesEnabled(visible);
 }
 

@@ -158,19 +158,34 @@ void frmMain::initSmartUi()
             loadRecentProgram(list->currentItem()->data(Qt::UserRole).toString());
     });
 
-    // Smart UI jog values are always metric, independent of Candle's display-unit setting.
-    QDoubleSpinBox *stepXY = m_smartUi->spinBox("spinStepXY");
-    QDoubleSpinBox *stepZ = m_smartUi->spinBox("spinStepZ");
+    // Smart UI jog increments and feed are metric, independent of Candle's display units.
     QDoubleSpinBox *jogFeed = m_smartUi->spinBox("spinJogFeed");
+    auto bindStepPresets = [this](const QString &axis, const QList<double> &values) {
+        for (double value : values) {
+            const QString objectName = QString("btnStep%1_%2")
+                .arg(axis).arg(QString::number(value, 'g', 3));
+            QPushButton *button = m_smartUi->button(objectName);
+            if (!button) continue;
+            connect(button, &QPushButton::clicked, this, [this, axis, value] {
+                if (axis == "XY")
+                    m_smartUi->setJogSteps(value, m_smartUi->jogStepZ());
+                else
+                    m_smartUi->setJogSteps(m_smartUi->jogStepXY(), value);
+            });
+        }
+    };
+    bindStepPresets("XY", {0.01, 0.1, 1.0, 5.0, 10.0});
+    bindStepPresets("Z", {0.01, 0.1, 1.0, 5.0});
 
-    auto sendSmartJog = [this, stepXY, stepZ, jogFeed](double dx, double dy, double dz) {
+    auto sendSmartJog = [this, jogFeed](double dx, double dy, double dz) {
         if (!m_currentConnection || !m_currentConnection->isConnected() ||
             m_senderState != SenderStopped || m_sdRun || m_deviceState != DeviceIdle)
             return;
-        if (!stepXY || !stepZ || !jogFeed)
+        if (!jogFeed)
             return;
 
-        const double stepMm = (dz != 0.0 ? stepZ : stepXY)->value();
+        const double stepMm = dz != 0.0
+            ? m_smartUi->jogStepZ() : m_smartUi->jogStepXY();
         const double feedMm = jogFeed->value();
         if (!qIsFinite(stepMm) || !qIsFinite(feedMm) ||
             stepMm <= 0.0 || feedMm <= 0.0)
@@ -509,13 +524,8 @@ void frmMain::showSmartPage(int page)
 
     m_smartUi->showPage(page);
 
-    QWidget *targetHost = nullptr;
-    if (page == 1)
-        targetHost = m_smartUi->jogVisualizerHost();
-    else if (page == 3)
-        targetHost = m_smartUi->visualizerHost();
-
-    const bool visualizerPage = (page == 1 || page == 3);
+    QWidget *targetHost = page == 3 ? m_smartUi->visualizerHost() : nullptr;
+    const bool visualizerPage = page == 3;
     ui->glwVisualizer->setUpdatesEnabled(visualizerPage);
 
     if (!targetHost)
@@ -631,9 +641,17 @@ void frmMain::updateSmartUi()
     if (QPushButton *stopJog = m_smartUi->button("btnJogStop"))
         stopJog->setEnabled(connected && !m_sdRun && m_senderState == SenderStopped &&
                             (m_deviceState == DeviceIdle || m_deviceState == DeviceJog));
-    if (QDoubleSpinBox *step = m_smartUi->spinBox("spinStepXY")) step->setEnabled(canJog);
-    if (QDoubleSpinBox *step = m_smartUi->spinBox("spinStepZ")) step->setEnabled(canJog);
-    if (QDoubleSpinBox *feed = m_smartUi->spinBox("spinJogFeed")) feed->setEnabled(canJog);
+    const QStringList stepButtons = {
+        "btnStepXY_0.01", "btnStepXY_0.1", "btnStepXY_1",
+        "btnStepXY_5", "btnStepXY_10", "btnStepZ_0.01",
+        "btnStepZ_0.1", "btnStepZ_1", "btnStepZ_5"
+    };
+    for (const QString &name : stepButtons) {
+        if (QPushButton *step = m_smartUi->button(name))
+            step->setEnabled(canJog);
+    }
+    if (QDoubleSpinBox *feed = m_smartUi->spinBox("spinJogFeed"))
+        feed->setEnabled(canJog);
     if (QPushButton *softStop = m_smartUi->button("btnEmergencyStop"))
         softStop->setEnabled(connected);
     if (QPushButton *probeStart = m_smartUi->button("btnProbeStart"))

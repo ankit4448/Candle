@@ -6589,10 +6589,12 @@ void frmMain::completeTransfer()
     m_timerStateQuery.stop();
     m_timerConnection.stop();
 
-    const bool smartJobComplete = m_smartUi && !m_heightMapMode;
-    const int elapsedMs = qMax(0, m_startTime.elapsed());
-    const QString elapsed = QTime(0, 0).addMSecs(elapsedMs).toString("hh:mm:ss");
-    if (smartJobComplete) {
+    if (m_smartUi && m_heightMapMode) {
+        showSmartPage(2);
+        m_smartUi->showToast(tr("Height-map probing complete. Review the readings and Apply."));
+    } else if (m_smartUi) {
+        const int elapsedMs = qMax(0, m_startTime.elapsed());
+        const QString elapsed = QTime(0, 0).addMSecs(elapsedMs).toString("hh:mm:ss");
         m_smartUi->setJobProgress(100, elapsed);
         m_smartUi->showJobCompleteDialog(QFileInfo(m_programFileName).fileName(), elapsed);
         m_smartUi->setJobProgress(0, tr("Estimated --"));

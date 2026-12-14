@@ -522,7 +522,7 @@ void frmMain::initSmartUi()
             return;
         }
         if (!senderAllowed || m_sdRun || m_heightMapMode || m_deviceState != DeviceIdle ||
-            m_smartProbeTouchOffPending) {
+            m_smartProbeTouchOffPending || m_smartProbeOffsetPending) {
             QMessageBox::warning(this, tr("Probe Z"),
                 tr("The machine must be in GRBL Idle state before touching off Z."));
             return;

@@ -254,6 +254,12 @@ void frmMain::initSmartUi()
                 tr("Finish the probing cycle before applying the height map."));
             return;
         }
+        if (m_programModel.rowCount() <= 1) {
+            QMessageBox::information(this, tr("Height map"),
+                tr("Load a G-code program before applying the height map."));
+            m_smartUi->showPage(0);
+            return;
+        }
         ui->cmdHeightMapMode->setChecked(false);
         if (!ui->chkHeightMapUse->isChecked() && ui->chkHeightMapUse->isEnabled())
             ui->chkHeightMapUse->click();

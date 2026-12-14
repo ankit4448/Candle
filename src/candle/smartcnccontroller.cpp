@@ -520,7 +520,8 @@ void frmMain::updateSmartUi()
             button->setEnabled(canJog);
     }
     if (QPushButton *stopJog = m_smartUi->button("btnJogStop"))
-        stopJog->setEnabled(connected && m_deviceState == DeviceJog);
+        stopJog->setEnabled(connected && !m_sdRun && m_senderState == SenderStopped &&
+                            (m_deviceState == DeviceIdle || m_deviceState == DeviceJog));
     if (QDoubleSpinBox *step = m_smartUi->spinBox("spinStepXY")) step->setEnabled(canJog);
     if (QDoubleSpinBox *step = m_smartUi->spinBox("spinStepZ")) step->setEnabled(canJog);
     if (QDoubleSpinBox *feed = m_smartUi->spinBox("spinJogFeed")) feed->setEnabled(canJog);

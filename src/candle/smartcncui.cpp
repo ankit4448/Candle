@@ -217,12 +217,13 @@ void SmartCncUi::buildHeader(QVBoxLayout *root)
     const QString axes[] = {"X", "Y", "Z"};
     for (int i = 0; i < 3; ++i) {
         QFrame *axisCard = qobject_cast<QFrame *>(makeCard(header));
-        axisCard->setFixedSize(112, 52);
+        axisCard->setFixedSize(156, 52);
         QHBoxLayout *axisLayout = new QHBoxLayout(axisCard);
         axisLayout->setContentsMargins(9, 4, 9, 4);
         axisLayout->setSpacing(5);
         QLabel *axis = new QLabel(axes[i], axisCard);
-        axis->setStyleSheet("font-size:18px; font-weight:700; color:#1d4ed8;");
+        axis->setObjectName(QString("lblAxis%1").arg(axes[i]));
+        axis->setStyleSheet("font-size:18px; font-weight:700;");
         axisLayout->addWidget(axis);
         QVBoxLayout *values = new QVBoxLayout();
         values->setContentsMargins(0,0,0,0);
@@ -239,18 +240,33 @@ void SmartCncUi::buildHeader(QVBoxLayout *root)
         layout->addWidget(axisCard);
     }
 
-    QLabel *loaded = new QLabel("No file loaded", header);
+    QWidget *deviceInfo = new QWidget(header);
+    deviceInfo->setMinimumWidth(95);
+    deviceInfo->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    QVBoxLayout *deviceInfoLayout = new QVBoxLayout(deviceInfo);
+    deviceInfoLayout->setContentsMargins(0, 2, 0, 2);
+    deviceInfoLayout->setSpacing(1);
+
+    QLabel *network = new QLabel(tr("Wi-Fi hotspot"), deviceInfo);
+    network->setObjectName("lblNetworkStatus");
+    network->setProperty("muted", true);
+    network->setStyleSheet("font-size:11px;");
+    deviceInfoLayout->addWidget(network);
+
+    QLabel *loaded = new QLabel(tr("No file loaded"), deviceInfo);
     loaded->setObjectName("lblLoadedFile");
-    loaded->setMinimumWidth(95);
-    loaded->setMaximumWidth(145);
+    loaded->setMinimumWidth(0);
+    loaded->setMaximumWidth(QWIDGETSIZE_MAX);
     loaded->setWordWrap(false);
+    loaded->setTextInteractionFlags(Qt::NoTextInteraction);
     loaded->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
     loaded->setProperty("muted", true);
-    loaded->setToolTip("Currently loaded G-code file");
-    layout->addWidget(loaded, 1);
+    loaded->setToolTip(tr("Currently loaded G-code file"));
+    deviceInfoLayout->addWidget(loaded);
+    layout->addWidget(deviceInfo, 1);
 
     QPushButton *stop = makeButton("SOFT STOP", "btnEmergencyStop", header, "danger");
-    stop->setFixedSize(128, 52);
+    stop->setFixedSize(150, 52);
     stop->setToolTip("Software stop only. A hardware emergency-stop circuit is still required.");
     layout->addWidget(stop);
     root->addWidget(header);
@@ -1182,6 +1198,14 @@ void SmartCncUi::applyTheme(bool dark)
 {
     m_dark = dark;
     setStyleSheet(dark ? QString::fromUtf8(kDarkStyle) : QString::fromUtf8(kLightStyle));
+
+    const QString axisAccent = dark ? "#22d3ee" : "#1d4ed8";
+    for (const QString &axis : {QString("X"), QString("Y"), QString("Z")}) {
+        if (QLabel *label = findChild<QLabel *>(QString("lblAxis%1").arg(axis)))
+            label->setStyleSheet(QString("font-size:18px; font-weight:700; color:%1;")
+                                     .arg(axisAccent));
+    }
+
     updateThemeCardSelection();
     if (m_pages) showPage(m_pages->currentIndex());
 }

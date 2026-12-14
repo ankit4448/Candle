@@ -407,7 +407,8 @@ QWidget *SmartCncUi::buildJogPage()
     QPushButton *goZero = makeButton("RETURN TO XY ZERO","btnGoXYZero",right,"primary");
     goZero->setMinimumHeight(74);
     rightLayout->addWidget(goZero);
-    QLabel *note = new QLabel("Hold a direction button to jog. Step size and feed are applied to the existing GRBL jog engine.",right);
+    QLabel *note = new QLabel(
+        "Tap a direction for one incremental move. Step size and feed are in mm and mm/min.", right);
     note->setWordWrap(true);
     note->setProperty("muted",true);
     note->setStyleSheet("font-size:12px;");

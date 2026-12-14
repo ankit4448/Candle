@@ -41,6 +41,7 @@ private:
     QWidget *m_heightMapHost;
     QStackedWidget *m_pages;
     bool m_dark;
+    QString m_lastStatusStyle;
 
     QLabel *makeValueLabel(const QString &name, const QString &value, QWidget *parent);
     QPushButton *makeButton(const QString &text, const QString &name,

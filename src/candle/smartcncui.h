@@ -75,6 +75,7 @@ private:
     QWidget *buildProbePage();
     QWidget *buildJobPage();
     QWidget *buildSettingsPage();
+    void updateThemeCardSelection();
 };
 
 #endif

@@ -681,15 +681,26 @@ void frmMain::initSmartUi()
     });
 
     connect(m_smartUi->button("btnJobAbort"), &QPushButton::clicked, this, [this] {
-        if (m_smartMotionSequence == SmartMotionAreaCheck) {
-            if (QMessageBox::question(this, tr("Stop area check"),
-                    tr("Stop the area-check movement? The controller will be reset and may require homing."),
+        if (m_smartMotionSequence == SmartMotionAreaCheck ||
+            m_smartMotionSequence == SmartMotionToolChange ||
+            m_smartToolChangePending || m_smartToolChangeReady) {
+            const QString operation = m_smartMotionSequence == SmartMotionAreaCheck
+                ? tr("area check") : tr("tool change");
+            if (QMessageBox::question(this, tr("Stop operation"),
+                    tr("Stop the current %1? GRBL will be reset and the machine may need homing.")
+                        .arg(operation),
                     QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes) {
                 m_smartMotionSequence = SmartMotionNone;
                 m_smartMotionCompletionCommand.clear();
                 m_smartMotionAwaitingIdle = false;
+                m_smartToolChangePending = false;
+                m_smartToolChangeReady = false;
+                m_smartToolChangeProbed = false;
+                m_smartToolChangeHasJob = false;
+                m_smartProbeTouchOffPending = false;
+                m_smartUi->hideToolChangeDialog();
                 grblReset();
-                m_smartUi->showToast(tr("Area check stopped - re-home before machining."));
+                m_smartUi->showToast(tr("Operation stopped - re-home before machining."));
             }
             return;
         }
@@ -782,7 +793,7 @@ void frmMain::initSmartUi()
         }
         if (m_deviceState == DeviceAlarm || m_deviceState == DeviceDoor0 ||
             m_deviceState == DeviceDoor1 || m_deviceState == DeviceDoor2 ||
-            m_deviceState == DeviceDoor3 || m_heightMapMode ||
+            m_deviceState == DeviceDoor3 || ui->cmdHold->isChecked() || m_heightMapMode ||
             m_smartMotionSequence != SmartMotionNone || m_smartToolChangePending ||
             m_smartToolChangeReady || m_smartProbeTouchOffPending) {
             QMessageBox::warning(this, tr("Change tool"),
@@ -910,6 +921,10 @@ void frmMain::updateSmartUi()
     // Start a manual tool-change move only after the sender has drained and GRBL is Idle.
     if (m_smartToolChangePending && m_smartMotionSequence == SmartMotionNone &&
         connected && m_deviceState == DeviceIdle && m_commands.isEmpty() && m_queue.isEmpty()) {
+        if (m_smartToolChangeHasJob && m_senderState == SenderStopped) {
+            m_smartToolChangeHasJob = false;
+            m_smartUi->showToast(tr("Job finished. Continuing as a standalone tool change."));
+        }
         const bool senderReady = m_smartToolChangeHasJob
             ? (m_senderState == SenderPaused || m_senderState == SenderChangingTool)
             : (m_senderState == SenderStopped);

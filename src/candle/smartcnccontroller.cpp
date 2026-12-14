@@ -510,15 +510,21 @@ void frmMain::initSmartUi()
         updateSmartUi();
     });
 
-    connect(m_smartUi->button("btnProbeZ"), &QPushButton::clicked, this, [this] {
+    auto startSinglePointProbe = [this] {
+        const bool toolChangeProbe = m_smartToolChangeReady;
+        const bool senderAllowed = toolChangeProbe
+            ? (m_senderState == SenderPaused || m_senderState == SenderChangingTool ||
+               m_senderState == SenderStopped)
+            : (m_senderState == SenderStopped);
+
         if (!m_currentConnection || !m_currentConnection->isConnected()) {
             QMessageBox::warning(this, tr("Probe Z"), tr("Connect to the GRBL controller first."));
             return;
         }
-        if (m_senderState != SenderStopped || m_sdRun || m_heightMapMode ||
-            m_deviceState != DeviceIdle) {
+        if (!senderAllowed || m_sdRun || m_heightMapMode || m_deviceState != DeviceIdle ||
+            m_smartProbeTouchOffPending) {
             QMessageBox::warning(this, tr("Probe Z"),
-                tr("The machine must be connected and in GRBL Idle state."));
+                tr("The machine must be in GRBL Idle state before touching off Z."));
             return;
         }
 
@@ -528,7 +534,7 @@ void frmMain::initSmartUi()
             return;
 
         const QString confirmText = tr(
-            "Probe Z down by up to 10 mm at %1 mm/min?\n"
+            "Probe Z down by up to 10 mm at %1 mm/min?\\n"
             "Place the %2 mm probe plate on the PCB and attach the probe clip.")
             .arg(feed, 0, 'f', 0).arg(plate, 0, 'f', 2);
         if (QMessageBox::question(this, tr("Confirm Z touch-off"), confirmText,
@@ -536,17 +542,30 @@ void frmMain::initSmartUi()
                                   QMessageBox::No) != QMessageBox::Yes)
             return;
 
+        const bool stillAllowed = toolChangeProbe
+            ? (m_senderState == SenderPaused || m_senderState == SenderChangingTool ||
+               m_senderState == SenderStopped)
+            : (m_senderState == SenderStopped);
         if (!m_currentConnection || !m_currentConnection->isConnected() ||
-            m_senderState != SenderStopped || m_sdRun || m_heightMapMode ||
-            m_deviceState != DeviceIdle)
+            !stillAllowed || m_sdRun || m_heightMapMode || m_deviceState != DeviceIdle)
             return;
 
+        storeParserState();
         m_smartProbePlateThickness = plate;
         m_smartProbeTouchOffPending = true;
+        m_smartToolChangeProbed = false;
         m_smartUi->setDetectedZ(tr("probing..."));
+        if (toolChangeProbe)
+            m_smartUi->updateToolChangeDialog(
+                m_smartToolChangeHasJob, tr("Touching off the new tool..."), false);
+
         const QString command = QString("G21G91G94G38.2Z-10F%1").arg(feed, 0, 'f', 0);
         sendCommand(command, -1, m_settings->showUICommands());
-    });
+    };
+    connect(m_smartUi->button("btnProbeZ"), &QPushButton::clicked,
+            this, startSinglePointProbe);
+    connect(m_smartUi->button("btnToolChangeProbe"), &QPushButton::clicked,
+            this, startSinglePointProbe);
 
     connect(m_smartUi->button("btnProbeCancel"), &QPushButton::clicked, this, [this] {
         if (m_heightMapMode && m_senderState != SenderStopped)
@@ -611,11 +630,17 @@ void frmMain::initSmartUi()
         updateSmartUi();
     });
 
-    // Job controls route through Candle's existing sender state machine.
+    // JOB controls use Candle's existing sender and GRBL command queues.
     connect(m_smartUi->button("btnJobStart"), &QPushButton::clicked, this, [this] {
-        if (m_heightMapMode) {
+        if (!m_currentConnection || !m_currentConnection->isConnected() ||
+            m_deviceState != DeviceIdle || m_senderState != SenderStopped || m_sdRun) {
+            QMessageBox::information(this, tr("Job"), tr("Connect the controller and wait for GRBL Idle."));
+            return;
+        }
+        if (m_heightMapMode || m_smartMotionSequence != SmartMotionNone ||
+            m_smartToolChangePending || m_smartToolChangeReady || m_smartProbeTouchOffPending) {
             QMessageBox::information(this, tr("Job"),
-                tr("The controller is in height-map mode. Finish probing and apply the map first."));
+                tr("Finish the current probing or machine movement workflow first."));
             return;
         }
         if (m_programModel.rowCount() <= 1) {
@@ -624,27 +649,200 @@ void frmMain::initSmartUi()
             return;
         }
         const QString programName = QFileInfo(m_programFileName).fileName();
-        const QString confirmText = tr("Start %1? Verify the PCB is clamped, the tool is secure, and the work origin is correct.")
+        const QString confirmText = tr(
+            "Start %1? Verify the PCB is clamped, the tool is secure, "
+            "and the work origin and height map are correct.")
             .arg(programName.isEmpty() ? tr("this G-code program") : programName);
         if (QMessageBox::question(this, tr("Confirm job start"), confirmText,
-                                  QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+                                  QMessageBox::Yes | QMessageBox::No,
+                                  QMessageBox::No) != QMessageBox::Yes)
             return;
-        on_cmdFileSend_clicked();
+
+        if (m_currentConnection && m_currentConnection->isConnected() &&
+            m_deviceState == DeviceIdle && m_senderState == SenderStopped)
+            on_cmdFileSend_clicked();
     });
+
     connect(m_smartUi->button("btnJobPause"), &QPushButton::clicked, this, [this] {
-        if (ui->cmdFilePause->isEnabled()) ui->cmdFilePause->click();
+        if (ui->cmdFilePause->isEnabled())
+            ui->cmdFilePause->click();
     });
+
     connect(m_smartUi->button("btnJobResume"), &QPushButton::clicked, this, [this] {
+        if (m_smartToolChangeReady) {
+            m_smartUi->showToast(tr("Probe Z and Resume in the Change Tool dialog."));
+            return;
+        }
         if (ui->cmdHold->isChecked()) {
-            // Release a real-time GRBL feed hold (for example, the header soft stop).
             ui->cmdHold->click();
         } else if (ui->cmdFilePause->isEnabled()) {
-            // Resume Candle's normal buffered sender pause.
             ui->cmdFilePause->click();
         }
     });
-    connect(m_smartUi->button("btnJobAbort"), &QPushButton::clicked,
-            this, &frmMain::on_cmdFileAbort_clicked);
+
+    connect(m_smartUi->button("btnJobAbort"), &QPushButton::clicked, this, [this] {
+        if (m_smartMotionSequence == SmartMotionAreaCheck) {
+            if (QMessageBox::question(this, tr("Stop area check"),
+                    tr("Stop the area-check movement? The controller will be reset and may require homing."),
+                    QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes) {
+                m_smartMotionSequence = SmartMotionNone;
+                m_smartMotionCompletionCommand.clear();
+                m_smartMotionAwaitingIdle = false;
+                grblReset();
+                m_smartUi->showToast(tr("Area check stopped - re-home before machining."));
+            }
+            return;
+        }
+
+        if (m_senderState == SenderStopped || m_senderState == SenderStopping)
+            return;
+        if (QMessageBox::question(this, tr("Abort job"),
+                tr("Abort this job? The current progress will be lost."),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes)
+            on_cmdFileAbort_clicked();
+    });
+
+    connect(m_smartUi->button("btnCheckArea"), &QPushButton::clicked, this, [this] {
+        if (!m_currentConnection || !m_currentConnection->isConnected() ||
+            m_senderState != SenderStopped || m_sdRun || m_deviceState != DeviceIdle) {
+            QMessageBox::warning(this, tr("Check area"),
+                tr("Connect the controller and wait for GRBL Idle before checking the area."));
+            return;
+        }
+        if (m_heightMapMode || m_smartMotionSequence != SmartMotionNone ||
+            m_smartToolChangePending || m_smartToolChangeReady || m_smartProbeTouchOffPending) {
+            QMessageBox::warning(this, tr("Check area"),
+                tr("Finish the current probing or machine movement workflow first."));
+            return;
+        }
+        if (m_programModel.rowCount() <= 1) {
+            QMessageBox::information(this, tr("Check area"), tr("Load a G-code file first."));
+            showSmartPage(0);
+            return;
+        }
+
+        const QVector3D lower = m_codeDrawer->getViewLowerBounds();
+        const QVector3D upper = m_codeDrawer->getViewUpperBounds();
+        if (!qIsFinite(lower.x()) || !qIsFinite(lower.y()) ||
+            !qIsFinite(upper.x()) || !qIsFinite(upper.y()) ||
+            upper.x() <= lower.x() || upper.y() <= lower.y()) {
+            QMessageBox::warning(this, tr("Check area"),
+                tr("The loaded toolpath has no valid two-dimensional XY area to check."));
+            return;
+        }
+
+        const double sizeX = upper.x() - lower.x();
+        const double sizeY = upper.y() - lower.y();
+        const double safeZ = qMax(30.0, toMetric(ui->txtWPosZ->value()));
+        const QString confirmText = tr(
+            "Check the loaded job outline (%1 x %2 mm)?\\n"
+            "The spindle will turn off, Z will lift to %3 mm or higher, "
+            "and the tool will trace the XY boundary.\\n"
+            "Make sure the work origin and travel area are correct.")
+            .arg(sizeX, 0, 'f', 2).arg(sizeY, 0, 'f', 2)
+            .arg(safeZ, 0, 'f', 2);
+        if (QMessageBox::question(this, tr("Confirm area check"), confirmText,
+                                  QMessageBox::Yes | QMessageBox::No,
+                                  QMessageBox::No) != QMessageBox::Yes)
+            return;
+
+        if (!m_currentConnection || !m_currentConnection->isConnected() ||
+            m_senderState != SenderStopped || m_sdRun || m_deviceState != DeviceIdle)
+            return;
+
+        storeParserState();
+        QStringList commands;
+        commands << "G21G90G94M5"
+                 << QString("G0Z%1").arg(safeZ, 0, 'f', 3)
+                 << QString("G0X%1Y%2").arg(lower.x(), 0, 'f', 3).arg(lower.y(), 0, 'f', 3)
+                 << QString("G0X%1Y%2").arg(upper.x(), 0, 'f', 3).arg(lower.y(), 0, 'f', 3)
+                 << QString("G0X%1Y%2").arg(upper.x(), 0, 'f', 3).arg(upper.y(), 0, 'f', 3)
+                 << QString("G0X%1Y%2").arg(lower.x(), 0, 'f', 3).arg(upper.y(), 0, 'f', 3)
+                 << QString("G0X%1Y%2").arg(lower.x(), 0, 'f', 3).arg(lower.y(), 0, 'f', 3);
+
+        const QStringList restoreLines = m_storedParserStatus.split('\n');
+        for (const QString &line : restoreLines)
+            if (!line.trimmed().isEmpty())
+                commands << line.trimmed();
+
+        if (commands.isEmpty())
+            return;
+        m_smartMotionSequence = SmartMotionAreaCheck;
+        m_smartMotionCompletionCommand = commands.last();
+        m_smartMotionAwaitingIdle = false;
+        ui->cmdSpindle->setChecked(false);
+        sendCommands(commands.join('\n'), -1);
+        m_smartUi->showToast(tr("Checking loaded job area..."));
+    });
+
+    connect(m_smartUi->button("btnToolChange"), &QPushButton::clicked, this, [this] {
+        if (!m_currentConnection || !m_currentConnection->isConnected()) {
+            QMessageBox::warning(this, tr("Change tool"), tr("Connect the GRBL controller first."));
+            return;
+        }
+        if (m_deviceState == DeviceAlarm || m_deviceState == DeviceDoor0 ||
+            m_deviceState == DeviceDoor1 || m_deviceState == DeviceDoor2 ||
+            m_deviceState == DeviceDoor3 || m_heightMapMode ||
+            m_smartMotionSequence != SmartMotionNone || m_smartToolChangePending ||
+            m_smartToolChangeReady || m_smartProbeTouchOffPending) {
+            QMessageBox::warning(this, tr("Change tool"),
+                tr("Resolve the current alarm, probing or machine movement first."));
+            return;
+        }
+
+        const bool hasJob = m_senderState != SenderStopped;
+        const bool supportedSenderState =
+            m_senderState == SenderStopped || m_senderState == SenderTransferring ||
+            m_senderState == SenderPausing || m_senderState == SenderPaused ||
+            m_senderState == SenderChangingTool;
+        if (!supportedSenderState) {
+            QMessageBox::warning(this, tr("Change tool"),
+                tr("Wait until the current sender operation can be paused."));
+            return;
+        }
+        if (!hasJob && m_deviceState != DeviceIdle) {
+            QMessageBox::warning(this, tr("Change tool"),
+                tr("Wait until GRBL is Idle before starting a tool change."));
+            return;
+        }
+
+        if (QMessageBox::question(this, tr("Confirm tool change"),
+                tr("Stop the spindle, lift Z, and move XY to work zero for tool changing?"),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+            return;
+
+        m_smartToolChangeHasJob = hasJob;
+        m_smartToolChangePending = true;
+        m_smartToolChangeReady = false;
+        m_smartToolChangeProbed = false;
+
+        if (m_senderState == SenderTransferring && ui->cmdFilePause->isEnabled())
+            ui->cmdFilePause->click();
+
+        updateSmartUi();
+    });
+
+    connect(m_smartUi->button("btnToolChangeResume"), &QPushButton::clicked, this, [this] {
+        if (!m_smartToolChangeReady || !m_smartToolChangeProbed) {
+            m_smartUi->showToast(tr("Probe Z before continuing."));
+            return;
+        }
+
+        const bool resumeJob = m_smartToolChangeHasJob;
+        m_smartUi->hideToolChangeDialog();
+        m_smartToolChangeReady = false;
+        m_smartToolChangePending = false;
+        m_smartToolChangeProbed = false;
+        m_smartToolChangeHasJob = false;
+
+        if (resumeJob) {
+            if (ui->cmdFilePause->isChecked() && ui->cmdFilePause->isEnabled())
+                ui->cmdFilePause->click();
+            else if (m_senderState == SenderPaused || m_senderState == SenderChangingTool)
+                on_cmdFilePause_clicked(false);
+        }
+        updateSmartUi();
+    });
 
     // Existing machine/serial settings remain available through Candle's settings dialog.
     connect(m_smartUi->button("btnConnectionSettings"), &QPushButton::clicked,

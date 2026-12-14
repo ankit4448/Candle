@@ -2369,23 +2369,29 @@ void frmMain::onConnectionDataReceived(QString data)
 
                 QString uncomment = GcodePreprocessorUtils::removeComment(ca.command).toUpper();
 
-                if (m_smartMotionSequence != SmartMotionNone &&
-                    ca.command.trimmed().compare(
-                        m_smartMotionCompletionCommand, Qt::CaseInsensitive) == 0) {
+                if (m_smartMotionSequence != SmartMotionNone) {
+                    const bool isSequenceCompletion =
+                        ca.command.trimmed().compare(
+                            m_smartMotionCompletionCommand, Qt::CaseInsensitive) == 0;
                     if (response.contains("error", Qt::CaseInsensitive)) {
                         const SmartMotionSequence failedSequence = m_smartMotionSequence;
                         m_smartMotionSequence = SmartMotionNone;
                         m_smartMotionCompletionCommand.clear();
                         m_smartMotionAwaitingIdle = false;
                         m_smartToolChangePending = false;
+                        m_smartToolChangeReady = false;
+                        m_smartToolChangeProbed = false;
+                        m_smartToolChangeHasJob = false;
                         m_queue.clear();
-                        if (m_smartUi)
+                        if (m_smartUi) {
+                            m_smartUi->hideToolChangeDialog();
                             m_smartUi->showToast(
                                 failedSequence == SmartMotionAreaCheck
                                     ? tr("Area check failed - reset may be required")
                                     : tr("Tool-change positioning failed"));
+                        }
                         grblReset();
-                    } else {
+                    } else if (isSequenceCompletion) {
                         m_smartMotionAwaitingIdle = true;
                     }
                 }

@@ -534,7 +534,7 @@ void frmMain::initSmartUi()
             return;
 
         const QString confirmText = tr(
-            "Probe Z down by up to 10 mm at %1 mm/min?\\n"
+            "Probe Z down by up to 10 mm at %1 mm/min?\n"
             "Place the %2 mm probe plate on the PCB and attach the probe clip.")
             .arg(feed, 0, 'f', 0).arg(plate, 0, 'f', 2);
         if (QMessageBox::question(this, tr("Confirm Z touch-off"), confirmText,
@@ -735,9 +735,9 @@ void frmMain::initSmartUi()
         const double sizeY = upper.y() - lower.y();
         const double safeZ = qMax(30.0, toMetric(ui->txtWPosZ->value()));
         const QString confirmText = tr(
-            "Check the loaded job outline (%1 x %2 mm)?\\n"
+            "Check the loaded job outline (%1 x %2 mm)?\n"
             "The spindle will turn off, Z will lift to %3 mm or higher, "
-            "and the tool will trace the XY boundary.\\n"
+            "and the tool will trace the XY boundary.\n"
             "Make sure the work origin and travel area are correct.")
             .arg(sizeX, 0, 'f', 2).arg(sizeY, 0, 'f', 2)
             .arg(safeZ, 0, 'f', 2);

@@ -1,5 +1,7 @@
 #include "smartcncui.h"
 
+#include <QAbstractSpinBox>
+
 #include <QComboBox>
 #include <QCheckBox>
 #include <QDoubleSpinBox>

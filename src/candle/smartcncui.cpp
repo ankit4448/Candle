@@ -17,7 +17,67 @@
 #include <QTableView>
 #include <QSpinBox>
 #include <QSizePolicy>
+#include <QToolButton>
+#include <QPainter>
+#include <QPainterPath>
+#include <QPixmap>
+#include <QIcon>
 #include <QStyle>
+
+
+static QIcon makeSmartIcon(const QString &name, const QColor &color)
+{
+    QPixmap pixmap(64, 64);
+    pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    QPen pen(color, 4.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+    painter.setPen(pen);
+    painter.setBrush(Qt::NoBrush);
+
+    if (name == "files") {
+        QPainterPath path;
+        path.moveTo(9, 20); path.lineTo(25, 20); path.lineTo(31, 27);
+        path.lineTo(55, 27); path.lineTo(55, 51); path.lineTo(9, 51);
+        path.closeSubpath();
+        painter.drawPath(path);
+        painter.drawLine(9, 27, 55, 27);
+    } else if (name == "jog") {
+        painter.drawLine(32, 9, 32, 55);
+        painter.drawLine(9, 32, 55, 32);
+        painter.drawLine(32, 9, 24, 17); painter.drawLine(32, 9, 40, 17);
+        painter.drawLine(32, 55, 24, 47); painter.drawLine(32, 55, 40, 47);
+        painter.drawLine(9, 32, 17, 24); painter.drawLine(9, 32, 17, 40);
+        painter.drawLine(55, 32, 47, 24); painter.drawLine(55, 32, 47, 40);
+    } else if (name == "probe") {
+        painter.drawEllipse(QRectF(15, 15, 34, 34));
+        painter.drawLine(32, 2, 32, 24);
+        painter.drawLine(25, 17, 32, 24); painter.drawLine(39, 17, 32, 24);
+        painter.drawLine(6, 54, 58, 54);
+    } else if (name == "job") {
+        QPainterPath path;
+        path.moveTo(20, 9); path.lineTo(52, 32); path.lineTo(20, 55);
+        path.closeSubpath();
+        painter.setBrush(color);
+        painter.drawPath(path);
+    } else if (name == "setting") {
+        painter.drawEllipse(QRectF(22, 22, 20, 20));
+        painter.drawEllipse(QRectF(28, 28, 8, 8));
+        const QPointF center(32, 32);
+        for (int i = 0; i < 8; ++i) {
+            const double angle = i * 3.14159265358979323846 / 4.0;
+            QPointF a(center.x() + qCos(angle) * 15, center.y() + qSin(angle) * 15);
+            QPointF b(center.x() + qCos(angle) * 25, center.y() + qSin(angle) * 25);
+            painter.drawLine(a, b);
+        }
+    } else if (name == "power") {
+        painter.drawArc(QRectF(11, 11, 42, 42), 45 * 16, 270 * 16);
+        painter.drawLine(32, 5, 32, 30);
+    }
+
+    painter.end();
+    return QIcon(pixmap);
+}
 
 static const char *kLightStyle = R"(
 QWidget#smartCncRoot { background:#e9edf2; color:#111827; font-family:'Segoe UI',Arial,sans-serif; }
@@ -33,8 +93,8 @@ QPushButton:pressed { background:#dce5f1; }
 QPushButton:disabled { color:#9ca3af; background:#e5e7eb; border-color:#d1d5db; }
 QPushButton[primary="true"] { background:#1d4ed8; color:#ffffff; border-color:#1d4ed8; }
 QPushButton[danger="true"] { background:#c81e1e; color:#ffffff; border-color:#c81e1e; }
-QPushButton[nav="true"] { border:0; background:transparent; color:#4b5563; font-size:15px; }
-QPushButton[navActive="true"] { background:#1d4ed8; color:#ffffff; }
+QToolButton[nav="true"] { border:0; background:transparent; color:#4b5563; font-size:15px; }
+QToolButton[navActive="true"] { background:#1d4ed8; color:#ffffff; }
 QComboBox, QDoubleSpinBox, QSpinBox { background:#ffffff; color:#111827; border:1px solid #c3ccd8; border-radius:8px; padding:7px; min-height:28px; font-size:16px; }
 QListWidget, QTableView { background:#ffffff; color:#111827; border:1px solid #c3ccd8; border-radius:10px; alternate-background-color:#f5f7fa; font-size:16px; }
 QProgressBar { background:#eef1f6; border:0; border-radius:7px; min-height:13px; text-align:center; color:#111827; }
@@ -55,8 +115,8 @@ QPushButton:pressed { background:#33445e; }
 QPushButton:disabled { color:#64748b; background:#1e293b; border-color:#334155; }
 QPushButton[primary="true"] { background:#22d3ee; color:#06222a; border-color:#22d3ee; }
 QPushButton[danger="true"] { background:#c81e1e; color:#ffffff; border-color:#c81e1e; }
-QPushButton[nav="true"] { border:0; background:transparent; color:#a5b4c8; font-size:15px; }
-QPushButton[navActive="true"] { background:#22d3ee; color:#06222a; }
+QToolButton[nav="true"] { border:0; background:transparent; color:#a5b4c8; font-size:15px; }
+QToolButton[navActive="true"] { background:#22d3ee; color:#06222a; }
 QComboBox, QDoubleSpinBox, QSpinBox { background:#1e293b; color:#f8fafc; border:1px solid #3b4a61; border-radius:8px; padding:7px; min-height:28px; font-size:16px; }
 QListWidget, QTableView { background:#1e293b; color:#f8fafc; border:1px solid #3b4a61; border-radius:10px; alternate-background-color:#273449; font-size:16px; }
 QProgressBar { background:#273449; border:0; border-radius:7px; min-height:13px; text-align:center; color:#f8fafc; }
@@ -120,9 +180,11 @@ void SmartCncUi::buildHeader(QVBoxLayout *root)
     layout->setContentsMargins(10, 7, 10, 7);
     layout->setSpacing(8);
 
-    QPushButton *power = makeButton(QString::fromUtf8("⏻"), "btnPower", header, "danger");
+    QPushButton *power = makeButton("", "btnPower", header, "danger");
     power->setFixedSize(56, 52);
     power->setToolTip("Exit controller");
+    power->setIcon(makeSmartIcon("power", Qt::white));
+    power->setIconSize(QSize(28, 28));
     power->setStyleSheet("font-size:27px; padding:0;");
     layout->addWidget(power);
 
@@ -199,14 +261,19 @@ void SmartCncUi::buildNavigationAndPages(QVBoxLayout *root)
     navLayout->setContentsMargins(6, 8, 6, 8);
     navLayout->setSpacing(6);
     const QStringList names = {"FILES", "JOG", "PROBE", "JOB", "SETTING"};
-    const QStringList glyphs = {"▣", "✥", "⌖", "▶", "⚙"};
+    const QStringList iconNames = {"files", "jog", "probe", "job", "setting"};
     for (int i = 0; i < names.size(); ++i) {
-        QPushButton *tab = makeButton(glyphs[i] + "\n" + names[i],
-                                      QString("nav%1").arg(names[i].toLower()), nav, "nav");
+        QToolButton *tab = new QToolButton(nav);
+        tab->setObjectName(QString("nav%1").arg(names[i].toLower()));
+        tab->setText(names[i]);
+        tab->setIcon(makeSmartIcon(iconNames[i], QColor("#4b5563")));
+        tab->setIconSize(QSize(28, 28));
+        tab->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+        tab->setCheckable(true);
         tab->setProperty("nav", true);
         tab->setMinimumHeight(0);
         tab->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-        tab->setStyleSheet("font-size:15px; font-weight:700; border-radius:14px;");
+        tab->setStyleSheet("font-size:14px; font-weight:700; border-radius:14px; padding:6px;");
         navLayout->addWidget(tab, 1);
     }
 
@@ -544,6 +611,7 @@ QWidget *SmartCncUi::buildSettingsPage()
 QWidget *SmartCncUi::visualizerHost() const { return m_visualizerHost; }
 QWidget *SmartCncUi::heightMapHost() const { return m_heightMapHost; }
 QPushButton *SmartCncUi::button(const QString &name) const { return findChild<QPushButton *>(name); }
+QToolButton *SmartCncUi::navButton(const QString &name) const { return findChild<QToolButton *>(name); }
 QComboBox *SmartCncUi::combo(const QString &name) const { return findChild<QComboBox *>(name); }
 QListWidget *SmartCncUi::recentFilesList() const { return findChild<QListWidget *>("recentFilesList"); }
 
@@ -552,10 +620,15 @@ void SmartCncUi::showPage(int page)
     if (!m_pages || page < 0 || page >= m_pages->count()) return;
     m_pages->setCurrentIndex(page);
     const QString names[] = {"files","jog","probe","job","setting"};
+    const QString icons[] = {"files","jog","probe","job","setting"};
+    const QColor normalIcon = m_dark ? QColor("#a5b4c8") : QColor("#4b5563");
+    const QColor activeIcon = m_dark ? QColor("#06222a") : QColor("#ffffff");
     for (int i=0;i<5;++i) {
-        QPushButton *tab = button(QString("nav%1").arg(names[i]));
+        QToolButton *tab = navButton(QString("nav%1").arg(names[i]));
         if (tab) {
+            tab->setChecked(i == page);
             tab->setProperty("navActive", i == page);
+            tab->setIcon(makeSmartIcon(icons[i], i == page ? activeIcon : normalIcon));
             tab->style()->unpolish(tab);
             tab->style()->polish(tab);
         }

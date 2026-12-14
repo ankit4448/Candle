@@ -1091,7 +1091,7 @@ void frmMain::updateSmartUi()
                           m_senderState == SenderTransferring && !motionBusy);
     }
     if (QPushButton *resume = m_smartUi->button("btnJobResume"))
-        resume->setEnabled(connected && !m_smartToolChangeReady &&
+        resume->setEnabled(connected && !motionBusy &&
                            (m_senderState == SenderPaused ||
                             m_senderState == SenderChangingTool ||
                             ui->cmdHold->isChecked()));
@@ -1099,7 +1099,8 @@ void frmMain::updateSmartUi()
         start->setEnabled(machineIdle && m_senderState == SenderStopped && lineCount > 0 &&
                           !m_sdRun && !m_heightMapMode && !motionBusy);
     if (QPushButton *abort = m_smartUi->button("btnJobAbort"))
-        abort->setEnabled(m_smartMotionSequence == SmartMotionAreaCheck ||
+        abort->setEnabled(m_smartMotionSequence != SmartMotionNone ||
+                          m_smartToolChangePending || m_smartToolChangeReady ||
                           (m_senderState != SenderStopped && m_senderState != SenderStopping));
     if (QPushButton *check = m_smartUi->button("btnCheckArea"))
         check->setEnabled(machineIdle && m_senderState == SenderStopped && !m_sdRun &&

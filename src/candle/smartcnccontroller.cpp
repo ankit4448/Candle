@@ -205,7 +205,7 @@ void frmMain::initSmartUi()
 
     connect(m_smartUi->button("btnJogStop"), &QPushButton::clicked, this, [this] {
         if (m_currentConnection && m_currentConnection->isConnected())
-            m_currentConnection->send("\\x85");
+            m_currentConnection->send(QByteArray(1, char(0x85)));
     });
     if (QPushButton *safeZ = m_smartUi->button("btnJogSafeZ")) {
         safeZ->setEnabled(false);
@@ -468,6 +468,7 @@ void frmMain::updateSmartUi()
         start->setEnabled(connected && m_senderState == SenderStopped && lineCount > 0 && !m_heightMapMode);
     if (QPushButton *abort = m_smartUi->button("btnJobAbort"))
         abort->setEnabled(m_senderState != SenderStopped && m_senderState != SenderStopping);
+    const bool machineIdle = connected && m_deviceState == DeviceIdle;
     if (QPushButton *home = m_smartUi->button("btnHome"))
         home->setEnabled(connected && m_senderState == SenderStopped && !m_sdRun &&
                          (m_deviceState == DeviceIdle || m_deviceState == DeviceAlarm));
@@ -483,7 +484,6 @@ void frmMain::updateSmartUi()
         "btnJogXMinus","btnJogStop","btnJogXPlus","btnJogZMinus",
         "btnJogSW","btnJogYMinus","btnJogSE"
     };
-    const bool machineIdle = connected && m_deviceState == DeviceIdle;
     const bool canJog = machineIdle && m_senderState == SenderStopped && !m_sdRun;
     for (const QString &name : jogNames) {
         if (name == "btnJogStop") continue;

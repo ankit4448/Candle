@@ -5,6 +5,7 @@
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QDialog>
+#include <QHeaderView>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -171,6 +172,15 @@ void frmMain::initSmartUi()
     ui->tblHeightMap->setEditTriggers(QAbstractItemView::NoEditTriggers);
     ui->tblHeightMap->setSelectionMode(QAbstractItemView::NoSelection);
     ui->tblHeightMap->setFocusPolicy(Qt::NoFocus);
+    ui->tblHeightMap->horizontalHeader()->hide();
+    ui->tblHeightMap->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    ui->tblHeightMap->verticalHeader()->setDefaultSectionSize(38);
+    ui->tblHeightMap->verticalHeader()->setFixedWidth(34);
+    ui->tblHeightMap->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    ui->tblHeightMap->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    QFont mapFont = ui->tblHeightMap->font();
+    mapFont.setPointSize(9);
+    ui->tblHeightMap->setFont(mapFont);
 
     // Remove the legacy desktop panels from the customer-facing screen.
     ui->menuBar->hide();

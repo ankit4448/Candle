@@ -79,9 +79,7 @@ void frmMain::initSmartUi()
         QToolButton *tab = m_smartUi->navButton("nav" + navNames[i]);
         if (tab)
             connect(tab, &QToolButton::clicked, this, [this, i] {
-                m_smartUi->showPage(i);
-                ui->glwVisualizer->setUpdatesEnabled(true);
-                ui->glwVisualizer->update();
+                showSmartPage(i);
             });
     }
 
@@ -106,7 +104,7 @@ void frmMain::initSmartUi()
         addRecentFile(path);
         updateRecentFilesMenu();
         loadFile(path);
-        m_smartUi->showPage(3);
+        showSmartPage(3);
         updateSmartUi();
     };
 
@@ -133,7 +131,7 @@ void frmMain::initSmartUi()
         addRecentFile(fileName);
         updateRecentFilesMenu();
         loadFile(fileName);
-        m_smartUi->showPage(3);
+        showSmartPage(3);
         updateSmartUi();
     });
 
@@ -160,9 +158,9 @@ void frmMain::initSmartUi()
     });
 
     // Smart UI jog values are always metric, independent of Candle's display-unit setting.
-    QComboBox *stepXY = m_smartUi->combo("comboStepXY");
-    QComboBox *stepZ = m_smartUi->combo("comboStepZ");
-    QComboBox *jogFeed = m_smartUi->combo("comboJogFeed");
+    QDoubleSpinBox *stepXY = m_smartUi->spinBox("spinStepXY");
+    QDoubleSpinBox *stepZ = m_smartUi->spinBox("spinStepZ");
+    QDoubleSpinBox *jogFeed = m_smartUi->spinBox("spinJogFeed");
 
     auto sendSmartJog = [this, stepXY, stepZ, jogFeed](double dx, double dy, double dz) {
         if (!m_currentConnection || !m_currentConnection->isConnected() ||
@@ -171,11 +169,10 @@ void frmMain::initSmartUi()
         if (!stepXY || !stepZ || !jogFeed)
             return;
 
-        bool stepOk = false;
-        bool feedOk = false;
-        const double stepMm = (dz != 0.0 ? stepZ : stepXY)->currentText().toDouble(&stepOk);
-        const double feedMm = jogFeed->currentText().toDouble(&feedOk);
-        if (!stepOk || !feedOk || stepMm <= 0.0 || feedMm <= 0.0)
+        const double stepMm = (dz != 0.0 ? stepZ : stepXY)->value();
+        const double feedMm = jogFeed->value();
+        if (!qIsFinite(stepMm) || !qIsFinite(feedMm) ||
+            stepMm <= 0.0 || feedMm <= 0.0)
             return;
 
         const QString command = QString("$J=G21G91X%1Y%2Z%3F%4")
@@ -292,7 +289,7 @@ void frmMain::initSmartUi()
             return;
         }
         on_cmdFileSend_clicked();
-        m_smartUi->showPage(2);
+        showSmartPage(2);
         updateSmartUi();
     });
 
@@ -311,13 +308,13 @@ void frmMain::initSmartUi()
         if (m_programModel.rowCount() <= 1) {
             QMessageBox::information(this, tr("Height map"),
                 tr("Load a G-code program before applying the height map."));
-            m_smartUi->showPage(0);
+            showSmartPage(0);
             return;
         }
         ui->cmdHeightMapMode->setChecked(false);
         if (!ui->chkHeightMapUse->isChecked() && ui->chkHeightMapUse->isEnabled())
             ui->chkHeightMapUse->click();
-        m_smartUi->showPage(3);
+        showSmartPage(3);
     });
     connect(m_smartUi->button("btnProbeClear"), &QPushButton::clicked, this, [this] {
         if (!m_heightMapMode) ui->cmdHeightMapMode->setChecked(true);
@@ -341,7 +338,7 @@ void frmMain::initSmartUi()
         }
         if (m_programModel.rowCount() <= 1) {
             QMessageBox::information(this, tr("Job"), tr("Load a G-code file first."));
-            m_smartUi->showPage(0);
+            showSmartPage(0);
             return;
         }
         const QString programName = QFileInfo(m_programFileName).fileName();
@@ -395,6 +392,38 @@ void frmMain::initSmartUi()
     refresh->start();
 
     updateSmartUi();
+}
+
+void frmMain::showSmartPage(int page)
+{
+    if (!m_smartUi)
+        return;
+
+    m_smartUi->showPage(page);
+
+    QWidget *targetHost = nullptr;
+    if (page == 1)
+        targetHost = m_smartUi->jogVisualizerHost();
+    else if (page == 3)
+        targetHost = m_smartUi->visualizerHost();
+
+    const bool visualizerPage = (page == 1 || page == 3);
+    ui->glwVisualizer->setUpdatesEnabled(visualizerPage);
+
+    if (!targetHost)
+        return;
+
+    QWidget *oldParent = ui->glwVisualizer->parentWidget();
+    if (oldParent != targetHost) {
+        if (oldParent && oldParent->layout())
+            oldParent->layout()->removeWidget(ui->glwVisualizer);
+        ui->glwVisualizer->setParent(targetHost);
+        if (targetHost->layout())
+            targetHost->layout()->addWidget(ui->glwVisualizer);
+    }
+
+    ui->glwVisualizer->show();
+    ui->glwVisualizer->update();
 }
 
 void frmMain::updateSmartUi()
@@ -492,9 +521,9 @@ void frmMain::updateSmartUi()
     }
     if (QPushButton *stopJog = m_smartUi->button("btnJogStop"))
         stopJog->setEnabled(connected && m_deviceState == DeviceJog);
-    if (QComboBox *step = m_smartUi->combo("comboStepXY")) step->setEnabled(canJog);
-    if (QComboBox *step = m_smartUi->combo("comboStepZ")) step->setEnabled(canJog);
-    if (QComboBox *feed = m_smartUi->combo("comboJogFeed")) feed->setEnabled(canJog);
+    if (QDoubleSpinBox *step = m_smartUi->spinBox("spinStepXY")) step->setEnabled(canJog);
+    if (QDoubleSpinBox *step = m_smartUi->spinBox("spinStepZ")) step->setEnabled(canJog);
+    if (QDoubleSpinBox *feed = m_smartUi->spinBox("spinJogFeed")) feed->setEnabled(canJog);
     if (QPushButton *softStop = m_smartUi->button("btnEmergencyStop"))
         softStop->setEnabled(connected);
     if (QPushButton *probeStart = m_smartUi->button("btnProbeStart"))

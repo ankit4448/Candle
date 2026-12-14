@@ -202,7 +202,7 @@ void frmMain::initSmartUi()
 
     connect(m_smartUi->button("btnJogStop"), &QPushButton::clicked, this, [this] {
         if (m_currentConnection && m_currentConnection->isConnected())
-            m_currentConnection->send(QByteArray(1, char(0x85)));
+            on_cmdStop_clicked();
     });
     if (QPushButton *safeZ = m_smartUi->button("btnJogSafeZ")) {
         safeZ->setEnabled(false);

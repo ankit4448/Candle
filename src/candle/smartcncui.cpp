@@ -670,6 +670,11 @@ QComboBox *SmartCncUi::combo(const QString &name) const { return findChild<QComb
 QDoubleSpinBox *SmartCncUi::spinBox(const QString &name) const { return findChild<QDoubleSpinBox *>(name); }
 QListWidget *SmartCncUi::recentFilesList() const { return findChild<QListWidget *>("recentFilesList"); }
 
+bool SmartCncUi::visualizerPageActive() const
+{
+    return m_pages && (m_pages->currentIndex() == 1 || m_pages->currentIndex() == 3);
+}
+
 void SmartCncUi::showPage(int page)
 {
     if (!m_pages || page < 0 || page >= m_pages->count()) return;

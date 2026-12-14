@@ -14,6 +14,7 @@
 #include <QTableView>
 #include <QTimer>
 #include <QToolBar>
+#include <QToolButton>
 #include <QDockWidget>
 #include <QStatusBar>
 #include <QVBoxLayout>
@@ -72,9 +73,9 @@ void frmMain::initSmartUi()
     // Navigation
     const QStringList navNames = {"files", "jog", "probe", "job", "setting"};
     for (int i = 0; i < navNames.size(); ++i) {
-        QPushButton *tab = m_smartUi->button("nav" + navNames[i]);
+        QToolButton *tab = m_smartUi->navButton("nav" + navNames[i]);
         if (tab)
-            connect(tab, &QPushButton::clicked, this, [this, i] {
+            connect(tab, &QToolButton::clicked, this, [this, i] {
                 m_smartUi->showPage(i);
                 ui->glwVisualizer->setUpdatesEnabled(true);
                 ui->glwVisualizer->update();

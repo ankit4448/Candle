@@ -29,6 +29,7 @@ public:
     QListWidget *recentFilesList() const;
 
     void showPage(int page);
+    bool visualizerPageActive() const;
     void setStatus(const QString &status, const QString &hint, bool connected);
     void setCoordinates(double wx, double wy, double wz,
                         double mx, double my, double mz);

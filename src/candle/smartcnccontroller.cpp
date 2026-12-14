@@ -50,6 +50,7 @@ void frmMain::initSmartUi()
     if (m_smartUi->visualizerHost()->layout())
         m_smartUi->visualizerHost()->layout()->addWidget(ui->glwVisualizer);
     ui->glwVisualizer->setUpdatesEnabled(true);
+    ui->glwVisualizer->show();
 
     // Keep the actual editable height-map table and its existing model.
     if (ui->tblHeightMap->parentWidget() &&

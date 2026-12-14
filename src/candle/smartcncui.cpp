@@ -640,19 +640,21 @@ void SmartCncUi::setStatus(const QString &status, const QString &hint, bool conn
 {
     QLabel *state = findChild<QLabel *>("lblMachineState");
     QLabel *stateHint = findChild<QLabel *>("lblStateHint");
-    if (state) state->setText(status);
-    if (stateHint) stateHint->setText(hint);
-    QFrame *card = findChild<QFrame *>("smartCard");
-    Q_UNUSED(card)
-    // Use a clear status border; alarm states remain visually distinct.
+    if (state && state->text() != status) state->setText(status);
+    if (stateHint && stateHint->text() != hint) stateHint->setText(hint);
+    // Use a clear status border; only repolish when the status color actually changes.
     QWidget *stateWidget = state ? state->parentWidget() : nullptr;
     if (stateWidget) {
         const bool alarm = status.contains("Alarm", Qt::CaseInsensitive) ||
                            status.contains("Door", Qt::CaseInsensitive) ||
                            status.contains("Error", Qt::CaseInsensitive);
         const QString background = m_dark ? "#1e293b" : "#ffffff";
-        stateWidget->setStyleSheet(QString("QFrame#smartCard { background:%1; border:2px solid %2; border-radius:10px; }")
-            .arg(background).arg(alarm ? "#dc2626" : connected ? "#16a34a" : "#9ca3af"));
+        const QString style = QString("QFrame#smartCard { background:%1; border:2px solid %2; border-radius:10px; }")
+            .arg(background).arg(alarm ? "#dc2626" : connected ? "#16a34a" : "#9ca3af");
+        if (style != m_lastStatusStyle) {
+            stateWidget->setStyleSheet(style);
+            m_lastStatusStyle = style;
+        }
     }
 }
 
@@ -665,8 +667,8 @@ void SmartCncUi::setCoordinates(double wx, double wy, double wz,
     for(int i=0;i<3;++i) {
         QLabel *work = findChild<QLabel *>(QString("lblWork%1").arg(axes[i]));
         QLabel *machine = findChild<QLabel *>(QString("lblMachine%1").arg(axes[i]));
-        if(work) work->setText(vals[i]);
-        if(machine) machine->setText(machines[i]);
+        if(work && work->text() != vals[i]) work->setText(vals[i]);
+        if(machine && machine->text() != machines[i]) machine->setText(machines[i]);
     }
 }
 
@@ -675,16 +677,23 @@ void SmartCncUi::setLoadedFile(const QString &fileName, int lineCount)
     QString display = fileName.isEmpty() ? "No file loaded" : QFileInfo(fileName).fileName();
     QLabel *loaded = findChild<QLabel *>("lblLoadedFile");
     QLabel *jobFile = findChild<QLabel *>("lblJobFile");
-    if(loaded) loaded->setText(display);
-    if(jobFile) jobFile->setText(fileName.isEmpty() ? display : QString("%1  •  %2 lines").arg(display).arg(qMax(0,lineCount)));
+    if(loaded && loaded->text() != display) loaded->setText(display);
+    const QString detail = fileName.isEmpty() ? display :
+        QString("%1  •  %2 lines").arg(display).arg(qMax(0,lineCount));
+    if(jobFile && jobFile->text() != detail) jobFile->setText(detail);
 }
 
 void SmartCncUi::setJobProgress(int percent, const QString &timeText)
 {
     percent = qBound(0, percent, 100);
-    if (QProgressBar *progress = findChild<QProgressBar *>("progressJob")) progress->setValue(percent);
-    if (QLabel *label = findChild<QLabel *>("lblJobPercent")) label->setText(QString("%1%").arg(percent));
-    if (QLabel *time = findChild<QLabel *>("lblJobTime")) time->setText(timeText);
+    if (QProgressBar *progress = findChild<QProgressBar *>("progressJob"))
+        if (progress->value() != percent) progress->setValue(percent);
+    if (QLabel *label = findChild<QLabel *>("lblJobPercent")) {
+        const QString value = QString("%1%").arg(percent);
+        if (label->text() != value) label->setText(value);
+    }
+    if (QLabel *time = findChild<QLabel *>("lblJobTime"))
+        if (time->text() != timeText) time->setText(timeText);
 }
 
 void SmartCncUi::setRecentFiles(const QStringList &paths)
@@ -717,13 +726,20 @@ void SmartCncUi::setRecentFiles(const QStringList &paths)
 void SmartCncUi::setSpindleActive(bool active)
 {
     QPushButton *button = this->button("btnSpindle");
-    if(button) button->setText(active ? "SPINDLE ON" : "SPINDLE OFF");
+    if(button) {
+        const QString text = active ? "SPINDLE ON" : "SPINDLE OFF";
+        if (button->text() != text) button->setText(text);
+    }
 }
 
 void SmartCncUi::setHeightMapSummary(const QString &summary, int percent)
 {
-    if (QLabel *label = findChild<QLabel *>("lblHeightMapSummary")) label->setText(summary);
-    if (QProgressBar *progress = findChild<QProgressBar *>("progressProbe")) progress->setValue(qBound(0,percent,100));
+    if (QLabel *label = findChild<QLabel *>("lblHeightMapSummary"))
+        if (label->text() != summary) label->setText(summary);
+    if (QProgressBar *progress = findChild<QProgressBar *>("progressProbe")) {
+        const int value = qBound(0,percent,100);
+        if (progress->value() != value) progress->setValue(value);
+    }
 }
 
 void SmartCncUi::applyTheme(bool dark)

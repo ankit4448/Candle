@@ -177,7 +177,7 @@ void SmartCncUi::buildHeader(QVBoxLayout *root)
     loaded->setToolTip("Currently loaded G-code file");
     layout->addWidget(loaded, 1);
 
-    QPushButton *stop = makeButton("E-STOP", "btnEmergencyStop", header, "danger");
+    QPushButton *stop = makeButton("SOFT STOP", "btnEmergencyStop", header, "danger");
     stop->setFixedSize(128, 52);
     stop->setToolTip("Software stop only. A hardware emergency-stop circuit is still required.");
     layout->addWidget(stop);
@@ -528,6 +528,9 @@ QWidget *SmartCncUi::buildSettingsPage()
     themes->addWidget(light,0,0);
     themes->addWidget(dark,0,1);
     layout->addLayout(themes);
+    QPushButton *connection = makeButton("CONNECTION SETTINGS","btnConnectionSettings",page);
+    connection->setMinimumHeight(74);
+    layout->addWidget(connection);
     QPushButton *maintenance = makeButton("MAINTENANCE","btnMaintenance",page);
     maintenance->setMinimumHeight(86);
     maintenance->setEnabled(false);

@@ -207,6 +207,13 @@ void frmMain::initVariables()
     m_smartUi = nullptr;
     m_smartProbeTouchOffPending = false;
     m_smartProbePlateThickness = 0.0;
+    m_smartMotionSequence = SmartMotionNone;
+    m_smartMotionCompletionCommand.clear();
+    m_smartMotionAwaitingIdle = false;
+    m_smartToolChangePending = false;
+    m_smartToolChangeHasJob = false;
+    m_smartToolChangeReady = false;
+    m_smartToolChangeProbed = false;
 }
 
 void frmMain::initUi()
@@ -1951,11 +1958,25 @@ void frmMain::onConnectionDataReceived(QString data)
         m_smartProbeTouchOffPending = false;
         if (m_smartUi)
             m_smartUi->setDetectedZ(tr("probe failed - check clip"));
+        if (m_smartToolChangeReady) {
+            m_smartToolChangeProbed = false;
+            if (m_smartUi)
+                m_smartUi->updateToolChangeDialog(
+                    m_smartToolChangeHasJob,
+                    tr("Probe failed. Check the clip and try again."),
+                    false);
+        }
         updateSmartUi();
     } else if (m_smartProbeTouchOffPending && dataIsReset(data)) {
         m_smartProbeTouchOffPending = false;
         if (m_smartUi)
             m_smartUi->setDetectedZ(tr("probe interrupted"));
+        if (m_smartToolChangeReady) {
+            m_smartToolChangeProbed = false;
+            if (m_smartUi)
+                m_smartUi->updateToolChangeDialog(
+                    m_smartToolChangeHasJob, tr("Probe was interrupted. Try again."), false);
+        }
         updateSmartUi();
     }
 
@@ -2442,12 +2463,11 @@ void frmMain::onConnectionDataReceived(QString data)
 
                         if (m_smartProbeTouchOffPending) {
                             if (probeSuccess && qIsFinite(probeZ)) {
-                                // Convert the PRB report using Candle's configured
-                                // status-report units, then display it in millimetres.
-                                const double detectedZMetric = toMetric(probeZ);
+                                // The touch-off command explicitly switched GRBL to G21,
+                                // so its PRB result is already in millimetres.
                                 if (m_smartUi)
                                     m_smartUi->setDetectedZ(
-                                        QString("%1 mm").arg(detectedZMetric, 0, 'f', 3));
+                                        QString("%1 mm").arg(probeZ, 0, 'f', 3));
 
                                 // The plate top is the probe contact point; assigning its
                                 // thickness as the work Z makes the PCB surface Z=0 after
@@ -2457,8 +2477,27 @@ void frmMain::onConnectionDataReceived(QString data)
                                 sendCommand(setWorkZ, -1, m_settings->showUICommands());
                                 sendCommand(m_settings->units() ? "G20" : "G21",
                                             -1, m_settings->showUICommands());
-                            } else if (m_smartUi) {
-                                m_smartUi->setDetectedZ(tr("probe failed"));
+                                restoreParserState();
+
+                                if (m_smartToolChangeReady) {
+                                    m_smartToolChangeProbed = true;
+                                    if (m_smartUi)
+                                        m_smartUi->updateToolChangeDialog(
+                                            m_smartToolChangeHasJob,
+                                            tr("Z zero is set for the new bit. Remove the probe clip."),
+                                            true);
+                                }
+                            } else {
+                                if (m_smartUi)
+                                    m_smartUi->setDetectedZ(tr("probe failed"));
+                                if (m_smartToolChangeReady) {
+                                    m_smartToolChangeProbed = false;
+                                    if (m_smartUi)
+                                        m_smartUi->updateToolChangeDialog(
+                                            m_smartToolChangeHasJob,
+                                            tr("Probe failed. Check the clip and try again."),
+                                            false);
+                                }
                             }
 
                             m_smartProbeTouchOffPending = false;
@@ -2468,6 +2507,14 @@ void frmMain::onConnectionDataReceived(QString data)
                         m_smartProbeTouchOffPending = false;
                         if (m_smartUi)
                             m_smartUi->setDetectedZ(tr("no probe result"));
+                        if (m_smartToolChangeReady) {
+                            m_smartToolChangeProbed = false;
+                            if (m_smartUi)
+                                m_smartUi->updateToolChangeDialog(
+                                    m_smartToolChangeHasJob,
+                                    tr("No probe result. Check the clip and try again."),
+                                    false);
+                        }
                         updateSmartUi();
                     }
                 }

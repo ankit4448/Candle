@@ -17,6 +17,7 @@
 #include <QTableView>
 #include <QSpinBox>
 #include <QSizePolicy>
+#include <QStyle>
 
 static const char *kLightStyle = R"(
 QWidget#smartCncRoot { background:#e9edf2; color:#111827; font-family:'Segoe UI',Arial,sans-serif; }

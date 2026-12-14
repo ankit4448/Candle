@@ -78,8 +78,10 @@ void frmMain::initSmartUi()
     }
 
     // File selection and loading use Candle's own loader and recent-file list.
-    connect(m_smartUi->button("btnOpenFile"), &QPushButton::clicked,
-            this, &frmMain::on_cmdFileOpen_clicked);
+    connect(m_smartUi->button("btnOpenFile"), &QPushButton::clicked, this, [this] {
+        on_cmdFileOpen_clicked();
+        if (m_programModel.rowCount() > 1) m_smartUi->showPage(3);
+    });
     connect(m_smartUi->button("btnLoadRecent"), &QPushButton::clicked, this, [this] {
         QListWidget *list = m_smartUi->recentFilesList();
         if (!list || !list->currentItem()) return;
@@ -191,8 +193,9 @@ void frmMain::initSmartUi()
             ui->cmdHold->setChecked(true);
         }
     });
-    connect(m_smartUi->button("btnPower"), &QPushButton::clicked,
-            this, &QWidget::close);
+    connect(m_smartUi->button("btnPower"), &QPushButton::clicked, this, [this] {
+        close();
+    });
 
     // Probe controls configure Candle's own height-map model and generated probe program.
     auto spin = [this](const char *name) {
@@ -383,6 +386,29 @@ void frmMain::updateSmartUi()
         reset->setEnabled(connected);
     if (QPushButton *spindle = m_smartUi->button("btnSpindle"))
         spindle->setEnabled(connected && m_senderState == SenderStopped);
+    const QStringList jogNames = {
+        "btnJogNW","btnJogYPlus","btnJogNE","btnJogZPlus",
+        "btnJogXMinus","btnJogStop","btnJogXPlus","btnJogZMinus",
+        "btnJogSW","btnJogYMinus","btnJogSE"
+    };
+    const bool canJog = connected && m_senderState == SenderStopped && !m_sdRun;
+    for (const QString &name : jogNames) {
+        if (QPushButton *button = m_smartUi->button(name))
+            button->setEnabled(canJog);
+    }
+    if (QComboBox *step = m_smartUi->combo("comboStepXY")) step->setEnabled(canJog);
+    if (QComboBox *step = m_smartUi->combo("comboStepZ")) step->setEnabled(canJog);
+    if (QComboBox *feed = m_smartUi->combo("comboJogFeed")) feed->setEnabled(canJog);
+    if (QPushButton *softStop = m_smartUi->button("btnEmergencyStop"))
+        softStop->setEnabled(connected);
+    if (QPushButton *probeStart = m_smartUi->button("btnProbeStart"))
+        probeStart->setEnabled(connected && m_senderState == SenderStopped);
+    if (QPushButton *probeCancel = m_smartUi->button("btnProbeCancel"))
+        probeCancel->setEnabled(m_heightMapMode && m_senderState != SenderStopped);
+    if (QPushButton *probeApply = m_smartUi->button("btnProbeApply"))
+        probeApply->setEnabled(m_heightMapMode && m_senderState == SenderStopped && totalPoints > 0 && probed == totalPoints);
+    if (QPushButton *pause = m_smartUi->button("btnJobPause"))
+        pause->setEnabled(connected && (m_senderState == SenderTransferring || m_senderState == SenderStopping));
     if (QPushButton *zeroXY = m_smartUi->button("btnZeroXY"))
         zeroXY->setEnabled(connected && m_senderState == SenderStopped);
     if (QPushButton *zeroZ = m_smartUi->button("btnZeroZ"))

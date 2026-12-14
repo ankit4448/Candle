@@ -375,8 +375,8 @@ QWidget *SmartCncUi::buildProbePage()
     addField(fields,0,"Probe plate (mm)","spinPlate",1.60,0.1,20.0,2);
     addField(fields,1,"PCB size X (mm)","spinSizeX",100.0,1,5000,2);
     addField(fields,2,"PCB size Y (mm)","spinSizeY",80.0,1,5000,2);
-    addField(fields,3,"Points X","spinPointsX",10,2,40,0);
-    addField(fields,4,"Points Y","spinPointsY",8,2,40,0);
+    addField(fields,3,"Points X","spinPointsX",10,2,10,0);
+    addField(fields,4,"Points Y","spinPointsY",8,2,8,0);
     addField(fields,5,"Z top (mm)","spinZTop",2.0,-100,100,2);
     addField(fields,6,"Z bottom (mm)","spinZBottom",-1.0,-100,100,2);
     addField(fields,7,"Probe feed (mm/min)","spinProbeFeed",50,1,5000,0);

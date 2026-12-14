@@ -398,8 +398,8 @@ QWidget *SmartCncUi::buildJogPage()
 
     QVBoxLayout *zAxis = new QVBoxLayout();
     zAxis->setSpacing(7);
-    QPushButton *zPlus = makeButton("▲\\nZ+", "btnJogZPlus", right);
-    QPushButton *zMinus = makeButton("▼\\nZ−", "btnJogZMinus", right);
+    QPushButton *zPlus = makeButton("▲\nZ+", "btnJogZPlus", right);
+    QPushButton *zMinus = makeButton("▼\nZ−", "btnJogZMinus", right);
     zPlus->setMinimumHeight(94);
     zMinus->setMinimumHeight(94);
     zPlus->setStyleSheet("font-size:19px; font-weight:700;");
@@ -415,9 +415,9 @@ QWidget *SmartCncUi::buildJogPage()
     parameters->setVerticalSpacing(4);
     const struct { const char *label; const char *name; double min; double max;
                    double value; double step; int decimals; } fields[] = {
-        {"STEP XY (mm)", "spinStepXY", 0.01, 100.0, 1.0, 0.1, 2},
-        {"STEP Z (mm)", "spinStepZ", 0.01, 100.0, 1.0, 0.1, 2},
-        {"FEED RATE (mm/min)", "spinJogFeed", 1.0, 5000.0, 295.0, 10.0, 0}
+        {"STEP XY (mm)", "spinStepXY", 0.01, 10.0, 1.0, 0.1, 2},
+        {"STEP Z (mm)", "spinStepZ", 0.01, 5.0, 1.0, 0.1, 2},
+        {"FEED RATE (mm/min)", "spinJogFeed", 1.0, 2000.0, 295.0, 10.0, 0}
     };
     for (int i = 0; i < 3; ++i) {
         QLabel *label = new QLabel(fields[i].label, right);
@@ -441,11 +441,11 @@ QWidget *SmartCncUi::buildJogPage()
     zeroActions->setSpacing(7);
     const struct { const char *name; const char *text; } zeros[] = {
         {"btnZeroXY", "XY ZERO"}, {"btnZeroZ", "Z ZERO"},
-        {"btnGoXYZero", "RETURN TO\\nXY ZERO"}
+        {"btnGoXYZero", "RETURN TO\nXY ZERO"}
     };
     for (int i = 0; i < 3; ++i) {
         QPushButton *button = makeButton(zeros[i].text, zeros[i].name, right,
-                                         i == 2 ? "primary" : QString());
+                                         i == 2 ? QString("primary") : QString());
         button->setMinimumHeight(68);
         button->setStyleSheet("font-size:14px; font-weight:700;");
         zeroActions->addWidget(button, 0, i);

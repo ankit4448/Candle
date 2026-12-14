@@ -906,6 +906,69 @@ void frmMain::updateSmartUi()
     if (!m_smartUi) return;
 
     const bool connected = m_currentConnection && m_currentConnection->isConnected();
+
+    // Start a manual tool-change move only after the sender has drained and GRBL is Idle.
+    if (m_smartToolChangePending && m_smartMotionSequence == SmartMotionNone &&
+        connected && m_deviceState == DeviceIdle && m_commands.isEmpty() && m_queue.isEmpty()) {
+        const bool senderReady = m_smartToolChangeHasJob
+            ? (m_senderState == SenderPaused || m_senderState == SenderChangingTool)
+            : (m_senderState == SenderStopped);
+        if (senderReady) {
+            storeParserState();
+            const double safeZ = qMax(30.0, toMetric(ui->txtWPosZ->value()));
+            QStringList commands;
+            commands << "G21G90G94M5"
+                     << QString("G0Z%1").arg(safeZ, 0, 'f', 3)
+                     << "G0X0Y0";
+            const QStringList restoreLines = m_storedParserStatus.split('\n');
+            for (const QString &line : restoreLines)
+                if (!line.trimmed().isEmpty())
+                    commands << line.trimmed();
+
+            if (!commands.isEmpty()) {
+                m_smartMotionSequence = SmartMotionToolChange;
+                m_smartMotionCompletionCommand = commands.last();
+                m_smartMotionAwaitingIdle = false;
+                ui->cmdSpindle->setChecked(false);
+                sendCommands(commands.join('\n'), -1);
+                m_smartUi->showToast(tr("Positioning for tool change..."));
+            }
+        }
+    }
+
+    // A command ACK is not motion completion; wait for GRBL Idle and empty queues.
+    if (m_smartMotionSequence != SmartMotionNone && m_smartMotionAwaitingIdle &&
+        m_deviceState == DeviceIdle && m_commands.isEmpty() && m_queue.isEmpty()) {
+        const SmartMotionSequence completed = m_smartMotionSequence;
+        m_smartMotionSequence = SmartMotionNone;
+        m_smartMotionCompletionCommand.clear();
+        m_smartMotionAwaitingIdle = false;
+
+        if (completed == SmartMotionAreaCheck) {
+            m_smartUi->showToast(tr("Area check done"));
+        } else if (completed == SmartMotionToolChange) {
+            m_smartToolChangePending = false;
+            m_smartToolChangeReady = true;
+            m_smartToolChangeProbed = false;
+            m_smartUi->showToolChangeDialog(
+                m_smartToolChangeHasJob,
+                tr("Change the bit, attach the probe clip, then tap Probe Z."),
+                false);
+        }
+    }
+
+    if (!connected && (m_smartMotionSequence != SmartMotionNone ||
+                       m_smartToolChangePending || m_smartToolChangeReady)) {
+        m_smartMotionSequence = SmartMotionNone;
+        m_smartMotionCompletionCommand.clear();
+        m_smartMotionAwaitingIdle = false;
+        m_smartToolChangePending = false;
+        m_smartToolChangeReady = false;
+        m_smartToolChangeProbed = false;
+        m_smartToolChangeHasJob = false;
+        m_smartUi->hideToolChangeDialog();
+    }
+
     QString state = connected ? ui->txtStatus->text() : tr("Not connected");
     if (state.trimmed().isEmpty())
         state = m_deviceStatuses.value(m_deviceState, tr("Unknown"));
@@ -946,8 +1009,36 @@ void frmMain::updateSmartUi()
         const int total = m_currentModel->rowCount() - 1;
         percent = qBound(0, (m_fileProcessedCommandIndex * 100) / qMax(1, total), 100);
     }
-    const QString elapsed = ui->glwVisualizer->spendTime().toString("hh:mm:ss");
-    m_smartUi->setJobProgress(percent, elapsed.isEmpty() ? tr("Ready") : elapsed);
+
+    QString timeText = lineCount > 0 ? tr("Estimated --") : tr("Ready");
+    if (m_senderState == SenderPaused || ui->cmdHold->isChecked()) {
+        timeText = tr("Paused");
+    } else if (m_senderState == SenderTransferring || m_senderState == SenderPausing ||
+               m_senderState == SenderStopping) {
+        if (percent > 0 && m_startTime.isValid()) {
+            const int elapsedMs = qMax(0, m_startTime.elapsed());
+            const int remainingMs = int((double(elapsedMs) * (100 - percent)) / percent);
+            timeText = tr("%1 left").arg(QTime(0, 0).addMSecs(remainingMs).toString("hh:mm:ss"));
+        } else {
+            timeText = tr("Calculating ETA...");
+        }
+    }
+    m_smartUi->setJobProgress(percent, timeText);
+
+    QString sizeText = tr("0.0 x 0.0 mm");
+    if (lineCount > 0) {
+        const QVector3D lower = m_codeDrawer->getViewLowerBounds();
+        const QVector3D upper = m_codeDrawer->getViewUpperBounds();
+        if (qIsFinite(lower.x()) && qIsFinite(lower.y()) &&
+            qIsFinite(upper.x()) && qIsFinite(upper.y())) {
+            sizeText = QString("%1 x %2 mm")
+                .arg(qMax(0.0, upper.x() - lower.x()), 0, 'f', 1)
+                .arg(qMax(0.0, upper.y() - lower.y()), 0, 'f', 1);
+        }
+    }
+    m_smartUi->setJobMetadata(
+        sizeText, ui->chkHeightMapUse->isChecked() ? tr("applied") : tr("off"),
+        bufferLength());
 
     int probed = 0;
     const int modelTotalPoints = m_heightMapModel.rowCount() * m_heightMapModel.columnCount();
@@ -970,17 +1061,38 @@ void frmMain::updateSmartUi()
         QString("%1 of %2 points").arg(probed).arg(totalPoints),
         probePercent);
 
+    const bool motionBusy = m_smartMotionSequence != SmartMotionNone ||
+        m_smartToolChangePending || m_smartToolChangeReady || m_smartProbeTouchOffPending;
     if (QPushButton *pause = m_smartUi->button("btnJobPause")) {
         pause->setText(ui->cmdHold->isChecked() || m_senderState == SenderPaused ? tr("PAUSED") :
                        m_senderState == SenderPausing ? tr("PAUSING") : tr("PAUSE"));
+        pause->setEnabled(connected && !ui->cmdHold->isChecked() &&
+                          m_senderState == SenderTransferring && !motionBusy);
     }
     if (QPushButton *resume = m_smartUi->button("btnJobResume"))
-        resume->setEnabled(m_senderState == SenderPausing || m_senderState == SenderPaused ||
-                           m_senderState == SenderChangingTool || ui->cmdHold->isChecked());
+        resume->setEnabled(connected && !m_smartToolChangeReady &&
+                           (m_senderState == SenderPaused ||
+                            m_senderState == SenderChangingTool ||
+                            ui->cmdHold->isChecked()));
     if (QPushButton *start = m_smartUi->button("btnJobStart"))
-        start->setEnabled(connected && m_senderState == SenderStopped && lineCount > 0 && !m_heightMapMode);
+        start->setEnabled(machineIdle && m_senderState == SenderStopped && lineCount > 0 &&
+                          !m_sdRun && !m_heightMapMode && !motionBusy);
     if (QPushButton *abort = m_smartUi->button("btnJobAbort"))
-        abort->setEnabled(m_senderState != SenderStopped && m_senderState != SenderStopping);
+        abort->setEnabled(m_smartMotionSequence == SmartMotionAreaCheck ||
+                          (m_senderState != SenderStopped && m_senderState != SenderStopping));
+    if (QPushButton *check = m_smartUi->button("btnCheckArea"))
+        check->setEnabled(machineIdle && m_senderState == SenderStopped && !m_sdRun &&
+                          lineCount > 0 && !m_heightMapMode && !motionBusy);
+    if (QPushButton *tool = m_smartUi->button("btnToolChange")) {
+        const bool senderCanPause =
+            m_senderState == SenderStopped || m_senderState == SenderTransferring ||
+            m_senderState == SenderPausing || m_senderState == SenderPaused ||
+            m_senderState == SenderChangingTool;
+        tool->setEnabled(connected && senderCanPause && !m_heightMapMode &&
+                         m_smartMotionSequence == SmartMotionNone &&
+                         !m_smartToolChangePending && !m_smartToolChangeReady &&
+                         !m_smartProbeTouchOffPending);
+    }
     const bool machineIdle = connected && m_deviceState == DeviceIdle;
     if (QPushButton *home = m_smartUi->button("btnHome"))
         home->setEnabled(connected && m_senderState == SenderStopped && !m_sdRun &&

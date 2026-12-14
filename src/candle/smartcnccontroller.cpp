@@ -202,7 +202,10 @@ void frmMain::initSmartUi()
         }
     });
     connect(m_smartUi->button("btnPower"), &QPushButton::clicked, this, [this] {
-        close();
+        if (QMessageBox::question(this, tr("Exit controller"),
+                tr("Close the CNC controller application?"),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes)
+            close();
     });
 
     // Probe controls configure Candle's own height-map model and generated probe program.
@@ -218,6 +221,13 @@ void frmMain::initSmartUi()
             QMessageBox::warning(this, tr("Probe"), tr("Stop the current operation before probing."));
             return;
         }
+        const int pointsX = spin("spinPointsX")->value();
+        const int pointsY = spin("spinPointsY")->value();
+        const QString confirmText = tr("Start PCB height-map probing (%1 x %2 points)? Make sure the probe clip is connected and the board is secured.")
+            .arg(pointsX).arg(pointsY);
+        if (QMessageBox::question(this, tr("Confirm probing"), confirmText,
+                                  QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+            return;
 
         if (!m_heightMapMode)
             ui->cmdHeightMapMode->setChecked(true);
@@ -294,6 +304,12 @@ void frmMain::initSmartUi()
             m_smartUi->showPage(0);
             return;
         }
+        const QString programName = QFileInfo(m_programFileName).fileName();
+        const QString confirmText = tr("Start %1? Verify the PCB is clamped, the tool is secure, and the work origin is correct.")
+            .arg(programName.isEmpty() ? tr("this G-code program") : programName);
+        if (QMessageBox::question(this, tr("Confirm job start"), confirmText,
+                                  QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+            return;
         on_cmdFileSend_clicked();
     });
     connect(m_smartUi->button("btnJobPause"), &QPushButton::clicked, this, [this] {

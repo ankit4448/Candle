@@ -714,34 +714,115 @@ QWidget *SmartCncUi::buildSettingsPage()
 {
     QWidget *page = new QWidget(this);
     QVBoxLayout *layout = new QVBoxLayout(page);
-    layout->setContentsMargins(10,10,10,10);
-    layout->setSpacing(12);
+    layout->setContentsMargins(10, 10, 10, 10);
+    layout->setSpacing(14);
 
-    QLabel *title = new QLabel("Appearance",page);
+    QLabel *title = new QLabel(tr("Theme"), page);
     title->setStyleSheet("font-size:20px; font-weight:700;");
     layout->addWidget(title);
 
     QGridLayout *themes = new QGridLayout();
-    themes->setSpacing(12);
-    QPushButton *light = makeButton("LIGHT WORKSHOP","btnThemeLight",page);
-    QPushButton *dark = makeButton("NAVY CYAN","btnThemeDark",page);
-    light->setMinimumHeight(180);
-    dark->setMinimumHeight(180);
-    light->setStyleSheet("font-size:23px; font-weight:700; background:#ffffff; color:#111827;");
-    dark->setStyleSheet("font-size:23px; font-weight:700; background:#1e293b; color:#f8fafc;");
-    themes->addWidget(light,0,0);
-    themes->addWidget(dark,0,1);
+    themes->setSpacing(14);
+    themes->setContentsMargins(0, 0, 0, 0);
+
+    auto createThemeCard = [this, page, themes](
+        const QString &name, const QString &label,
+        const QString &outerColor, const QString &cardColor,
+        const QString &accentColor, const QString &textColor,
+        int column) {
+        QPushButton *button = new QPushButton(page);
+        button->setObjectName(name);
+        button->setCheckable(true);
+        button->setMinimumHeight(220);
+        button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+
+        QVBoxLayout *cardLayout = new QVBoxLayout(button);
+        cardLayout->setContentsMargins(10, 10, 10, 10);
+        cardLayout->setSpacing(12);
+
+        QFrame *preview = new QFrame(button);
+        preview->setObjectName(name + "Preview");
+        preview->setFixedSize(180, 100);
+        preview->setStyleSheet(
+            QString("QFrame#%1Preview { background:%2; border:2px solid %3; border-radius:12px; }")
+                .arg(name).arg(outerColor, accentColor));
+        QVBoxLayout *previewLayout = new QVBoxLayout(preview);
+        previewLayout->setContentsMargins(10, 10, 10, 10);
+        previewLayout->setSpacing(0);
+
+        QFrame *sampleCard = new QFrame(preview);
+        sampleCard->setObjectName(name + "SampleCard");
+        sampleCard->setStyleSheet(
+            QString("QFrame#%1SampleCard { background:%2; border:1px solid %3; border-radius:8px; }")
+                .arg(name).arg(cardColor, outerColor));
+        QVBoxLayout *sampleLayout = new QVBoxLayout(sampleCard);
+        sampleLayout->setContentsMargins(8, 8, 8, 8);
+        sampleLayout->addStretch(1);
+        QFrame *accentBar = new QFrame(sampleCard);
+        accentBar->setFixedHeight(18);
+        accentBar->setStyleSheet(QString("background:%1; border:0; border-radius:6px;").arg(accentColor));
+        sampleLayout->addWidget(accentBar);
+        previewLayout->addWidget(sampleCard);
+        preview->setAttribute(Qt::WA_TransparentForMouseEvents);
+        sampleCard->setAttribute(Qt::WA_TransparentForMouseEvents);
+        accentBar->setAttribute(Qt::WA_TransparentForMouseEvents);
+        cardLayout->addWidget(preview, 0, Qt::AlignHCenter);
+
+        QLabel *themeName = new QLabel(label, button);
+        themeName->setAlignment(Qt::AlignCenter);
+        themeName->setStyleSheet(QString("font-size:23px; font-weight:700; color:%1;")
+                                     .arg(textColor));
+        themeName->setAttribute(Qt::WA_TransparentForMouseEvents);
+        cardLayout->addWidget(themeName);
+
+        QLabel *selected = new QLabel(tr("SELECTED"), button);
+        selected->setObjectName(name + "Selected");
+        selected->setAlignment(Qt::AlignCenter);
+        selected->setStyleSheet(QString("font-size:11px; font-weight:700; color:%1;")
+                                    .arg(accentColor));
+        selected->setAttribute(Qt::WA_TransparentForMouseEvents);
+        cardLayout->addWidget(selected);
+        themes->addWidget(button, 0, column);
+    };
+
+    createThemeCard("btnThemeLight", tr("LIGHT WORKSHOP"),
+                    "#e9edf2", "#ffffff", "#1d4ed8", "#111827", 0);
+    createThemeCard("btnThemeDark", tr("NAVY CYAN"),
+                    "#0f172a", "#1e293b", "#22d3ee", "#f8fafc", 1);
+
     layout->addLayout(themes);
-    QPushButton *connection = makeButton("CONNECTION SETTINGS","btnConnectionSettings",page);
-    connection->setMinimumHeight(74);
-    layout->addWidget(connection);
-    QPushButton *maintenance = makeButton("MAINTENANCE","btnMaintenance",page);
-    maintenance->setMinimumHeight(86);
-    maintenance->setEnabled(false);
-    maintenance->setToolTip("Engineer authentication and maintenance workflow will be added in the next integration step.");
-    layout->addWidget(maintenance);
     layout->addStretch(1);
+
+    QPushButton *maintenance = makeButton("MAINTENANCE", "btnMaintenance", page, "primary");
+    maintenance->setFixedHeight(110);
+    maintenance->setStyleSheet("font-size:26px; font-weight:700;");
+    maintenance->setEnabled(false);
+    maintenance->setToolTip(
+        tr("Engineer authentication and Raspberry Pi desktop hand-off will be enabled with the maintenance service."));
+    layout->addWidget(maintenance);
+
+    updateThemeCardSelection();
     return page;
+}
+
+void SmartCncUi::updateThemeCardSelection()
+{
+    const QString selectedBorder = m_dark ? "#22d3ee" : "#1d4ed8";
+    const QString idleBorder = m_dark ? "#3b4a61" : "#c3ccd8";
+    const QStringList names = {"btnThemeLight", "btnThemeDark"};
+    for (int i = 0; i < names.size(); ++i) {
+        QPushButton *card = button(names.at(i));
+        if (!card)
+            continue;
+        const bool selected = (i == 1) == m_dark;
+        card->setChecked(selected);
+        card->setProperty("selectedTheme", selected);
+        card->setStyleSheet(QString(
+            "QPushButton { background:transparent; border:3px solid %1; border-radius:14px; padding:0; }"
+            "QPushButton:checked { border:3px solid %2; }"
+            "QPushButton:pressed { background:palette(midlight); }")
+                .arg(selected ? selectedBorder : idleBorder, selectedBorder));
+    }
 }
 
 QWidget *SmartCncUi::visualizerHost() const { return m_visualizerHost; }
@@ -1092,5 +1173,6 @@ void SmartCncUi::applyTheme(bool dark)
 {
     m_dark = dark;
     setStyleSheet(dark ? QString::fromUtf8(kDarkStyle) : QString::fromUtf8(kLightStyle));
+    updateThemeCardSelection();
     if (m_pages) showPage(m_pages->currentIndex());
 }

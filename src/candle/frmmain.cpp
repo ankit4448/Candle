@@ -2442,11 +2442,12 @@ void frmMain::onConnectionDataReceived(QString data)
 
                         if (m_smartProbeTouchOffPending) {
                             if (probeSuccess && qIsFinite(probeZ)) {
-                                // The probing move was explicitly G21/G91. In GRBL's probe
-                                // report Z is therefore already millimetres, regardless of UI units.
+                                // Convert the PRB report using Candle's configured
+                                // status-report units, then display it in millimetres.
+                                const double detectedZMetric = toMetric(probeZ);
                                 if (m_smartUi)
                                     m_smartUi->setDetectedZ(
-                                        QString("%1 mm").arg(probeZ, 0, 'f', 3));
+                                        QString("%1 mm").arg(detectedZMetric, 0, 'f', 3));
 
                                 // The plate top is the probe contact point; assigning its
                                 // thickness as the work Z makes the PCB surface Z=0 after

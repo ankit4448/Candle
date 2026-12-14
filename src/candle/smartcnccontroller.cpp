@@ -4,8 +4,10 @@
 
 #include <QComboBox>
 #include <QDoubleSpinBox>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QListWidget>
+#include <QListWidgetItem>
 #include <QLayout>
 #include <QMessageBox>
 #include <QProgressBar>
@@ -83,21 +85,78 @@ void frmMain::initSmartUi()
             });
     }
 
-    // File selection and loading use Candle's own loader and recent-file list.
-    connect(m_smartUi->button("btnOpenFile"), &QPushButton::clicked, this, [this] {
-        on_cmdFileOpen_clicked();
-        if (m_programModel.rowCount() > 1) m_smartUi->showPage(3);
-    });
-    connect(m_smartUi->button("btnLoadRecent"), &QPushButton::clicked, this, [this] {
-        QListWidget *list = m_smartUi->recentFilesList();
-        if (!list || !list->currentItem()) return;
-        const QString path = list->currentItem()->data(Qt::UserRole).toString();
-        if (path.isEmpty() || !saveChanges(false)) return;
+    // File selection and loading use Candle's existing parser and model.
+    auto loadRecentProgram = [this](const QString &path) {
+        if (path.isEmpty() || m_senderState != SenderStopped || m_sdRun || m_heightMapMode)
+            return;
+        if (!saveChanges(false))
+            return;
+
+        const QFileInfo info(path);
+        if (!info.exists() || !info.isFile()) {
+            QMessageBox::warning(this, qApp->applicationDisplayName(),
+                tr("This recent G-code file is no longer available:\n%1").arg(path));
+            m_recentFiles.removeAll(path);
+            updateRecentFilesMenu();
+            updateSmartUi();
+            return;
+        }
+
+        m_lastFolder = info.absolutePath();
         addRecentFile(path);
         updateRecentFilesMenu();
         loadFile(path);
         m_smartUi->showPage(3);
         updateSmartUi();
+    };
+
+    connect(m_smartUi->button("btnOpenFile"), &QPushButton::clicked, this, [this] {
+        if (m_senderState != SenderStopped || m_sdRun || m_heightMapMode)
+            return;
+        if (!saveChanges(false))
+            return;
+
+        const QString fileName = QFileDialog::getOpenFileName(
+            this, tr("Open G-code"), m_lastFolder,
+            tr("G-Code files (*.nc *.ncc *.ngc *.tap *.txt *.gcode);;All files (*.*)"));
+        if (fileName.isEmpty())
+            return;
+
+        const QFileInfo info(fileName);
+        if (!info.exists() || !info.isFile()) {
+            QMessageBox::warning(this, qApp->applicationDisplayName(),
+                tr("The selected G-code file is not available:\n%1").arg(fileName));
+            return;
+        }
+
+        m_lastFolder = info.absolutePath();
+        addRecentFile(fileName);
+        updateRecentFilesMenu();
+        loadFile(fileName);
+        m_smartUi->showPage(3);
+        updateSmartUi();
+    });
+
+    QListWidget *recentFiles = m_smartUi->recentFilesList();
+    if (recentFiles) {
+        connect(recentFiles, &QListWidget::currentRowChanged, this, [this](int row) {
+            QPushButton *load = m_smartUi ? m_smartUi->button("btnLoadRecent") : nullptr;
+            const bool allowed = m_senderState == SenderStopped && !m_sdRun && !m_heightMapMode;
+            if (load)
+                load->setEnabled(allowed && row >= 0);
+        });
+        connect(recentFiles, &QListWidget::itemDoubleClicked, this,
+                [loadRecentProgram](QListWidgetItem *item) {
+            if (item)
+                loadRecentProgram(item->data(Qt::UserRole).toString());
+        });
+    }
+
+    connect(m_smartUi->button("btnLoadRecent"), &QPushButton::clicked, this,
+            [this, loadRecentProgram] {
+        QListWidget *list = m_smartUi->recentFilesList();
+        if (list && list->currentItem())
+            loadRecentProgram(list->currentItem()->data(Qt::UserRole).toString());
     });
 
     // Jog increments and feed are routed into Candle's existing jog controls.
@@ -381,6 +440,19 @@ void frmMain::updateSmartUi()
     const int lineCount = qMax(0, m_programModel.rowCount() - 1);
     m_smartUi->setLoadedFile(m_programFileName, lineCount);
     m_smartUi->setRecentFiles(m_recentFiles);
+
+    const bool fileActionsAllowed =
+        m_senderState == SenderStopped && !m_sdRun && !m_heightMapMode;
+    if (QPushButton *open = m_smartUi->button("btnOpenFile"))
+        open->setEnabled(fileActionsAllowed);
+    if (QPushButton *load = m_smartUi->button("btnLoadRecent")) {
+        QListWidget *list = m_smartUi->recentFilesList();
+        const QListWidgetItem *selected = list ? list->currentItem() : nullptr;
+        const bool hasSelection = selected &&
+            !selected->data(Qt::UserRole).toString().isEmpty();
+        load->setEnabled(fileActionsAllowed && hasSelection);
+    }
+
     m_smartUi->setSpindleActive(ui->cmdSpindle->isChecked());
 
     int percent = 0;

@@ -4,6 +4,7 @@
 
 #include <QComboBox>
 #include <QDoubleSpinBox>
+#include <QDialog>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -18,6 +19,7 @@
 #include <QFileInfo>
 #include <QHeaderView>
 #include <QTableView>
+#include <QTimer>
 #include <QSpinBox>
 #include <QSizePolicy>
 #include <QToolButton>
@@ -134,7 +136,9 @@ SmartCncUi::SmartCncUi(QWidget *parent)
       m_pages(nullptr),
       m_dark(false),
       m_jogStepXY(1.0),
-      m_jogStepZ(0.1)
+      m_jogStepZ(0.1),
+      m_toolChangeDialog(nullptr),
+      m_toastLabel(nullptr)
 {
     setObjectName("smartCncRoot");
     setMinimumSize(1024, 600);
@@ -892,6 +896,147 @@ void SmartCncUi::setJobMetadata(const QString &sizeText,
         .arg(sizeText, heightMapText).arg(qMax(0, buffer));
     if (QLabel *label = findChild<QLabel *>("lblJobMetadata"))
         if (label->text() != value) label->setText(value);
+}
+
+void SmartCncUi::showJobCompleteDialog(const QString &fileName, const QString &elapsed)
+{
+    QDialog dialog(this, Qt::Dialog | Qt::FramelessWindowHint);
+    dialog.setWindowModality(Qt::ApplicationModal);
+    dialog.setFixedSize(460, 250);
+    dialog.setStyleSheet(
+        "QDialog { background:palette(window); border:2px solid palette(mid); border-radius:14px; }"
+        "QLabel#jobCompleteTitle { font-size:30px; font-weight:700; }"
+        "QPushButton { min-height:84px; font-size:28px; font-weight:700; }");
+
+    QVBoxLayout *layout = new QVBoxLayout(&dialog);
+    layout->setContentsMargins(24, 22, 24, 22);
+    layout->setSpacing(16);
+
+    QLabel *title = new QLabel(tr("Job complete"), &dialog);
+    title->setObjectName("jobCompleteTitle");
+    title->setAlignment(Qt::AlignCenter);
+    layout->addWidget(title);
+
+    QLabel *file = new QLabel(fileName, &dialog);
+    file->setAlignment(Qt::AlignCenter);
+    file->setProperty("muted", true);
+    file->setStyleSheet("font-size:17px;");
+    layout->addWidget(file);
+
+    QLabel *time = new QLabel(tr("Time elapsed: %1").arg(elapsed), &dialog);
+    time->setAlignment(Qt::AlignCenter);
+    layout->addWidget(time);
+
+    QPushButton *ok = new QPushButton(tr("OK"), &dialog);
+    ok->setProperty("primary", true);
+    layout->addWidget(ok);
+    connect(ok, &QPushButton::clicked, &dialog, &QDialog::accept);
+    dialog.exec();
+}
+
+void SmartCncUi::showToolChangeDialog(bool hasJob, const QString &status, bool probed)
+{
+    if (!m_toolChangeDialog) {
+        QDialog *dialog = new QDialog(this, Qt::Dialog | Qt::FramelessWindowHint);
+        dialog->setObjectName("toolChangeDialog");
+        dialog->setWindowModality(Qt::ApplicationModal);
+        dialog->setFixedSize(600, 350);
+        dialog->setStyleSheet(
+            "QDialog { background:palette(window); border:2px solid palette(mid); border-radius:14px; }"
+            "QLabel#toolChangeTitle { font-size:26px; font-weight:700; }"
+            "QLabel#toolChangeInstructions { font-size:18px; line-height:1.4; }"
+            "QPushButton { min-height:88px; font-size:22px; font-weight:700; }");
+
+        QVBoxLayout *layout = new QVBoxLayout(dialog);
+        layout->setContentsMargins(24, 20, 24, 20);
+        layout->setSpacing(15);
+
+        QLabel *title = new QLabel(tr("Change tool"), dialog);
+        title->setObjectName("toolChangeTitle");
+        layout->addWidget(title);
+
+        QLabel *instructions = new QLabel(
+            tr("Spindle is off. Z is at the top and XY is at zero.\\n"
+               "1. Change the bit.\\n"
+               "2. Attach the probe clip and tap Probe Z.\\n"
+               "3. Remove the clip and tap Resume."), dialog);
+        instructions->setObjectName("toolChangeInstructions");
+        instructions->setWordWrap(true);
+        layout->addWidget(instructions, 1);
+
+        QLabel *message = new QLabel(dialog);
+        message->setObjectName("lblToolChangeStatus");
+        message->setProperty("muted", true);
+        message->setStyleSheet("font-size:14px;");
+        layout->addWidget(message);
+
+        QGridLayout *actions = new QGridLayout();
+        actions->setSpacing(12);
+        QPushButton *probe = new QPushButton(tr("Probe Z"), dialog);
+        probe->setObjectName("btnToolChangeProbe");
+        probe->setProperty("primary", true);
+        QPushButton *resume = new QPushButton(hasJob ? tr("Resume job") : tr("Done"), dialog);
+        resume->setObjectName("btnToolChangeResume");
+        actions->addWidget(probe, 0, 0);
+        actions->addWidget(resume, 0, 1);
+        layout->addLayout(actions);
+
+        connect(dialog, &QDialog::finished, this, [this, dialog] {
+            if (m_toolChangeDialog == dialog)
+                m_toolChangeDialog = nullptr;
+            dialog->deleteLater();
+        });
+        m_toolChangeDialog = dialog;
+    }
+
+    updateToolChangeDialog(hasJob, status, probed);
+    m_toolChangeDialog->show();
+    m_toolChangeDialog->raise();
+    m_toolChangeDialog->activateWindow();
+}
+
+void SmartCncUi::updateToolChangeDialog(bool hasJob, const QString &status, bool probed)
+{
+    if (!m_toolChangeDialog)
+        return;
+    if (QLabel *message = m_toolChangeDialog->findChild<QLabel *>("lblToolChangeStatus"))
+        message->setText(status);
+    if (QPushButton *probe = m_toolChangeDialog->findChild<QPushButton *>("btnToolChangeProbe")) {
+        probe->setEnabled(!status.contains("probing", Qt::CaseInsensitive));
+        probe->setText(probed ? tr("Probe again") : tr("Probe Z"));
+    }
+    if (QPushButton *resume = m_toolChangeDialog->findChild<QPushButton *>("btnToolChangeResume")) {
+        resume->setText(hasJob ? tr("Resume job") : tr("Done"));
+        resume->setEnabled(probed);
+        resume->setProperty("primary", probed);
+        resume->style()->unpolish(resume);
+        resume->style()->polish(resume);
+    }
+}
+
+void SmartCncUi::hideToolChangeDialog()
+{
+    if (m_toolChangeDialog)
+        m_toolChangeDialog->accept();
+}
+
+void SmartCncUi::showToast(const QString &message)
+{
+    if (!m_toastLabel) {
+        m_toastLabel = new QLabel(this);
+        m_toastLabel->setObjectName("smartToast");
+        m_toastLabel->setAlignment(Qt::AlignCenter);
+        m_toastLabel->setStyleSheet(
+            "QLabel { background:#111827; color:#ffffff; border-radius:10px; "
+            "padding:10px 16px; font-size:15px; font-weight:600; }");
+    }
+    m_toastLabel->setText(message);
+    m_toastLabel->adjustSize();
+    m_toastLabel->setMinimumWidth(250);
+    m_toastLabel->move((width() - m_toastLabel->width()) / 2, 76);
+    m_toastLabel->show();
+    m_toastLabel->raise();
+    QTimer::singleShot(2200, m_toastLabel, &QWidget::hide);
 }
 
 void SmartCncUi::setRecentFiles(const QStringList &paths)

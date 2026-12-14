@@ -85,7 +85,7 @@ QWidget#smartCncRoot { background:#e9edf2; color:#111827; font-family:'Segoe UI'
 QFrame#smartHeader, QFrame#smartNav { background:#ffffff; border:0; }
 QFrame#smartHeader { border-bottom:1px solid #c3ccd8; }
 QFrame#smartNav { border-right:1px solid #c3ccd8; }
-QFrame.smartCard { background:#ffffff; border:1px solid #c3ccd8; border-radius:12px; }
+QFrame#smartCard { background:#ffffff; border:1px solid #c3ccd8; border-radius:12px; }
 QLabel { color:#111827; }
 QLabel[muted="true"] { color:#4b5563; }
 QPushButton { background:#ffffff; color:#111827; border:1px solid #c3ccd8; border-radius:13px; padding:7px 10px; font-size:16px; font-weight:600; }
@@ -107,7 +107,7 @@ QWidget#smartCncRoot { background:#0f172a; color:#f8fafc; font-family:'Segoe UI'
 QFrame#smartHeader, QFrame#smartNav { background:#1e293b; border:0; }
 QFrame#smartHeader { border-bottom:1px solid #3b4a61; }
 QFrame#smartNav { border-right:1px solid #3b4a61; }
-QFrame.smartCard { background:#1e293b; border:1px solid #3b4a61; border-radius:12px; }
+QFrame#smartCard { background:#1e293b; border:1px solid #3b4a61; border-radius:12px; }
 QLabel { color:#f8fafc; }
 QLabel[muted="true"] { color:#a5b4c8; }
 QPushButton { background:#273449; color:#f8fafc; border:1px solid #3b4a61; border-radius:13px; padding:7px 10px; font-size:16px; font-weight:600; }
@@ -147,7 +147,6 @@ QWidget *SmartCncUi::makeCard(QWidget *parent)
     card->setProperty("class", "smartCard");
     card->setObjectName("smartCard");
     card->setFrameShape(QFrame::StyledPanel);
-    card->setStyleSheet("QFrame#smartCard { border-radius:12px; }");
     return card;
 }
 
@@ -191,7 +190,6 @@ void SmartCncUi::buildHeader(QVBoxLayout *root)
 
     QFrame *stateCard = qobject_cast<QFrame *>(makeCard(header));
     stateCard->setFixedSize(150, 52);
-    stateCard->setStyleSheet("QFrame#smartCard { border:2px solid #22c55e; border-radius:10px; }");
     QVBoxLayout *stateLayout = new QVBoxLayout(stateCard);
     stateLayout->setContentsMargins(10, 4, 10, 4);
     stateLayout->setSpacing(0);
@@ -652,8 +650,9 @@ void SmartCncUi::setStatus(const QString &status, const QString &hint, bool conn
         const bool alarm = status.contains("Alarm", Qt::CaseInsensitive) ||
                            status.contains("Door", Qt::CaseInsensitive) ||
                            status.contains("Error", Qt::CaseInsensitive);
-        stateWidget->setStyleSheet(QString("QFrame#smartCard { border:2px solid %1; border-radius:10px; }")
-            .arg(alarm ? "#dc2626" : connected ? "#16a34a" : "#9ca3af"));
+        const QString background = m_dark ? "#1e293b" : "#ffffff";
+        stateWidget->setStyleSheet(QString("QFrame#smartCard { background:%1; border:2px solid %2; border-radius:10px; }")
+            .arg(background).arg(alarm ? "#dc2626" : connected ? "#16a34a" : "#9ca3af"));
     }
 }
 

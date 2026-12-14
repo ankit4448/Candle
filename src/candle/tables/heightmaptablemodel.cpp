@@ -3,6 +3,8 @@
 
 #include "heightmaptablemodel.h"
 
+#include <QtMath>
+
 HeightMapTableModel::HeightMapTableModel(QObject *parent) : QAbstractTableModel(parent)
 {
     m_data.append(QVector<double>());

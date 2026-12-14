@@ -119,29 +119,20 @@ void frmMain::initSmartUi()
     bindJog("btnJogXPlus", &frmMain::on_cmdXPlus_pressed, &frmMain::on_cmdXPlus_released);
     bindJog("btnJogXMinus", &frmMain::on_cmdXMinus_pressed, &frmMain::on_cmdXMinus_released);
 
-    // Diagonal keys combine the two existing GRBL jog vectors.
-    auto bindDiagonal = [this](const char *name,
-                               void (frmMain::*firstPressed)(), void (frmMain::*firstReleased)(),
-                               void (frmMain::*secondPressed)(), void (frmMain::*secondReleased)()) {
+    // Diagonal step-jog sends one combined vector, not two sequential axis moves.
+    auto bindDiagonal = [this](const char *name, double dx, double dy) {
         QPushButton *button = m_smartUi->button(name);
         if (!button) return;
-        connect(button, &QPushButton::pressed, this, [this, firstPressed, secondPressed] {
-            (this->*firstPressed)();
-            (this->*secondPressed)();
-        });
-        connect(button, &QPushButton::released, this, [this, firstReleased, secondReleased] {
-            (this->*firstReleased)();
-            (this->*secondReleased)();
+        connect(button, &QPushButton::pressed, this, [this, dx, dy] {
+            m_jogVector = QVector4D(dx, dy, 0, 0);
+            jogStep();
+            m_jogVector = QVector4D();
         });
     };
-    bindDiagonal("btnJogNW", &frmMain::on_cmdYPlus_pressed, &frmMain::on_cmdYPlus_released,
-                 &frmMain::on_cmdXMinus_pressed, &frmMain::on_cmdXMinus_released);
-    bindDiagonal("btnJogNE", &frmMain::on_cmdYPlus_pressed, &frmMain::on_cmdYPlus_released,
-                 &frmMain::on_cmdXPlus_pressed, &frmMain::on_cmdXPlus_released);
-    bindDiagonal("btnJogSW", &frmMain::on_cmdYMinus_pressed, &frmMain::on_cmdYMinus_released,
-                 &frmMain::on_cmdXMinus_pressed, &frmMain::on_cmdXMinus_released);
-    bindDiagonal("btnJogSE", &frmMain::on_cmdYMinus_pressed, &frmMain::on_cmdYMinus_released,
-                 &frmMain::on_cmdXPlus_pressed, &frmMain::on_cmdXPlus_released);
+    bindDiagonal("btnJogNW", -1, 1);
+    bindDiagonal("btnJogNE", 1, 1);
+    bindDiagonal("btnJogSW", -1, -1);
+    bindDiagonal("btnJogSE", 1, -1);
 
     auto bindZJog = [this, stepXY, stepZ](const char *name, bool positive) {
         QPushButton *button = m_smartUi->button(name);
@@ -160,6 +151,10 @@ void frmMain::initSmartUi()
 
     connect(m_smartUi->button("btnJogStop"), &QPushButton::clicked,
             this, &frmMain::on_cmdStop_clicked);
+    if (QPushButton *safeZ = m_smartUi->button("btnJogSafeZ")) {
+        safeZ->setEnabled(false);
+        safeZ->setToolTip(tr("Safe height must be configured and verified before enabling this move."));
+    }
 
     // Machine actions reuse the same slots as Candle's original toolbar.
     connect(m_smartUi->button("btnHome"), &QPushButton::clicked,

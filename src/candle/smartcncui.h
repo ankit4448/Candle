@@ -7,6 +7,8 @@
 class QVBoxLayout;
 class QComboBox;
 class QDoubleSpinBox;
+class QDialog;
+class QLabel;
 class QLabel;
 class QListWidget;
 class QProgressBar;
@@ -41,6 +43,11 @@ public:
     void setLoadedFile(const QString &fileName, int lineCount);
     void setJobProgress(int percent, const QString &timeText);
     void setJobMetadata(const QString &sizeText, const QString &heightMapText, int buffer);
+    void showJobCompleteDialog(const QString &fileName, const QString &elapsed);
+    void showToolChangeDialog(bool hasJob, const QString &status, bool probed);
+    void updateToolChangeDialog(bool hasJob, const QString &status, bool probed);
+    void hideToolChangeDialog();
+    void showToast(const QString &message);
     void setRecentFiles(const QStringList &paths);
     void setSpindleActive(bool active);
     void setHeightMapSummary(const QString &summary, int percent);
@@ -53,6 +60,8 @@ private:
     bool m_dark;
     double m_jogStepXY;
     double m_jogStepZ;
+    QDialog *m_toolChangeDialog;
+    QLabel *m_toastLabel;
     QString m_lastStatusStyle;
 
     QLabel *makeValueLabel(const QString &name, const QString &value, QWidget *parent);

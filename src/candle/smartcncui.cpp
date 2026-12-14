@@ -128,10 +128,11 @@ QProgressBar::chunk { background:#22d3ee; border-radius:7px; }
 SmartCncUi::SmartCncUi(QWidget *parent)
     : QWidget(parent),
       m_visualizerHost(nullptr),
-      m_jogVisualizerHost(nullptr),
       m_heightMapHost(nullptr),
       m_pages(nullptr),
-      m_dark(false)
+      m_dark(false),
+      m_jogStepXY(1.0),
+      m_jogStepZ(0.1)
 {
     setObjectName("smartCncRoot");
     setMinimumSize(1024, 600);
@@ -140,6 +141,7 @@ SmartCncUi::SmartCncUi(QWidget *parent)
     root->setSpacing(0);
     buildHeader(root);
     buildNavigationAndPages(root);
+    setJogSteps(m_jogStepXY, m_jogStepZ);
     applyTheme(false);
 }
 
@@ -344,116 +346,112 @@ QWidget *SmartCncUi::buildJogPage()
 {
     QWidget *page = new QWidget(this);
     QHBoxLayout *layout = new QHBoxLayout(page);
-    layout->setContentsMargins(10, 10, 10, 10);
+    layout->setContentsMargins(10, 8, 10, 8);
     layout->setSpacing(10);
 
-    // Keep Candle's original OpenGL toolpath visualizer visible on the left.
-    QFrame *visualizerCard = qobject_cast<QFrame *>(makeCard(page));
-    QVBoxLayout *visualizerLayout = new QVBoxLayout(visualizerCard);
-    visualizerLayout->setContentsMargins(3, 3, 3, 3);
-    m_jogVisualizerHost = new QWidget(visualizerCard);
-    m_jogVisualizerHost->setObjectName("jogVisualizerHost");
-    QVBoxLayout *jogVisualizerLayout = new QVBoxLayout(m_jogVisualizerHost);
-    jogVisualizerLayout->setContentsMargins(0, 0, 0, 0);
-    visualizerLayout->addWidget(m_jogVisualizerHost, 1);
-    layout->addWidget(visualizerCard, 3);
+    // Left area: three rows of XY/Z incremental motion buttons.
+    QWidget *left = new QWidget(page);
+    left->setFixedWidth(538);
+    QVBoxLayout *leftLayout = new QVBoxLayout(left);
+    leftLayout->setContentsMargins(0, 0, 0, 0);
+    leftLayout->setSpacing(8);
 
-    QFrame *right = qobject_cast<QFrame *>(makeCard(page));
-    right->setFixedWidth(460);
-    QVBoxLayout *rightLayout = new QVBoxLayout(right);
-    rightLayout->setContentsMargins(9, 9, 9, 9);
-    rightLayout->setSpacing(7);
-
-    // Recovery and homing actions.
-    QGridLayout *machineActions = new QGridLayout();
-    machineActions->setSpacing(7);
-    const struct { const char *name; const char *text; } actions[] = {
-        {"btnUnlock", "UNLOCK"}, {"btnReset", "RESET"}, {"btnHome", "HOMING"}
-    };
-    for (int i = 0; i < 3; ++i) {
-        QPushButton *button = makeButton(actions[i].text, actions[i].name, right);
-        button->setMinimumHeight(60);
-        machineActions->addWidget(button, 0, i);
-    }
-    rightLayout->addLayout(machineActions);
-
-    // XY directional pad and dedicated Z controls.
-    QHBoxLayout *jogControls = new QHBoxLayout();
-    jogControls->setSpacing(7);
     QGridLayout *pad = new QGridLayout();
-    pad->setSpacing(5);
+    pad->setSpacing(8);
     const struct { const char *name; const char *text; int row; int col; } pads[] = {
-        {"btnJogNW", "↖", 0, 0}, {"btnJogYPlus", "Y+", 0, 1}, {"btnJogNE", "↗", 0, 2},
-        {"btnJogXMinus", "X−", 1, 0}, {"btnJogStop", "STOP", 1, 1}, {"btnJogXPlus", "X+", 1, 2},
-        {"btnJogSW", "↙", 2, 0}, {"btnJogYMinus", "Y−", 2, 1}, {"btnJogSE", "↘", 2, 2}
+        {"btnJogNW", "↖", 0, 0}, {"btnJogYPlus", "↑\\nY+", 0, 1},
+        {"btnJogNE", "↗", 0, 2}, {"btnJogZPlus", "↑\\nZ+", 0, 3},
+        {"btnJogXMinus", "←\\nX−", 1, 0}, {"btnJogStop", "STOP", 1, 1},
+        {"btnJogXPlus", "X+\\n→", 1, 2}, {"btnJogSafeZ", "Safe Z", 1, 3},
+        {"btnJogSW", "↙", 2, 0}, {"btnJogYMinus", "↓\\nY−", 2, 1},
+        {"btnJogSE", "↘", 2, 2}, {"btnJogZMinus", "↓\\nZ−", 2, 3}
     };
     for (const auto &item : pads) {
-        QPushButton *button = makeButton(item.text, item.name, right);
-        button->setMinimumHeight(60);
+        const QString kind = QString(item.name) == "btnJogStop"
+            ? QString("danger") : QString();
+        QPushButton *button = makeButton(item.text, item.name, left, kind);
+        button->setMinimumSize(0, 112);
         button->setStyleSheet("font-size:22px; font-weight:700;");
-        if (QString(item.name) == "btnJogStop")
-            button->setProperty("danger", true);
         pad->addWidget(button, item.row, item.col);
     }
-    jogControls->addLayout(pad, 3);
+    leftLayout->addLayout(pad, 1);
 
-    QVBoxLayout *zAxis = new QVBoxLayout();
-    zAxis->setSpacing(7);
-    QPushButton *zPlus = makeButton("▲\nZ+", "btnJogZPlus", right);
-    QPushButton *zMinus = makeButton("▼\nZ−", "btnJogZMinus", right);
-    zPlus->setMinimumHeight(94);
-    zMinus->setMinimumHeight(94);
-    zPlus->setStyleSheet("font-size:19px; font-weight:700;");
-    zMinus->setStyleSheet("font-size:19px; font-weight:700;");
-    zAxis->addWidget(zPlus);
-    zAxis->addWidget(zMinus);
-    jogControls->addLayout(zAxis, 1);
-    rightLayout->addLayout(jogControls, 1);
-
-    // Numeric metric inputs keep step and feed values explicit and editable.
-    QGridLayout *parameters = new QGridLayout();
-    parameters->setHorizontalSpacing(7);
-    parameters->setVerticalSpacing(4);
-    const struct { const char *label; const char *name; double min; double max;
-                   double value; double step; int decimals; } fields[] = {
-        {"STEP XY (mm)", "spinStepXY", 0.01, 10.0, 1.0, 0.1, 2},
-        {"STEP Z (mm)", "spinStepZ", 0.01, 5.0, 1.0, 0.1, 2},
-        {"FEED RATE (mm/min)", "spinJogFeed", 1.0, 2000.0, 295.0, 10.0, 0}
-    };
-    for (int i = 0; i < 3; ++i) {
-        QLabel *label = new QLabel(fields[i].label, right);
+    auto addStepRow = [this, left](QVBoxLayout *parent, const QString &caption,
+                                   const QString &axis, const QList<double> &values) {
+        QWidget *row = new QWidget(left);
+        QHBoxLayout *rowLayout = new QHBoxLayout(row);
+        rowLayout->setContentsMargins(0, 0, 0, 0);
+        rowLayout->setSpacing(7);
+        QLabel *label = new QLabel(caption, row);
         label->setProperty("muted", true);
-        label->setStyleSheet("font-size:11px; font-weight:700;");
-        QDoubleSpinBox *spin = new QDoubleSpinBox(right);
-        spin->setObjectName(fields[i].name);
-        spin->setRange(fields[i].min, fields[i].max);
-        spin->setValue(fields[i].value);
-        spin->setSingleStep(fields[i].step);
-        spin->setDecimals(fields[i].decimals);
-        spin->setKeyboardTracking(false);
-        spin->setMinimumHeight(42);
-        parameters->addWidget(label, 0, i);
-        parameters->addWidget(spin, 1, i);
-    }
-    rightLayout->addLayout(parameters);
-
-    // Work-coordinate actions.
-    QGridLayout *zeroActions = new QGridLayout();
-    zeroActions->setSpacing(7);
-    const struct { const char *name; const char *text; } zeros[] = {
-        {"btnZeroXY", "XY ZERO"}, {"btnZeroZ", "Z ZERO"},
-        {"btnGoXYZero", "RETURN TO\nXY ZERO"}
+        label->setFixedWidth(56);
+        rowLayout->addWidget(label);
+        for (double value : values) {
+            const QString valueText = QString::number(value, 'g', 3);
+            const QString objectName = QString("btnStep%1_%2")
+                .arg(axis).arg(valueText);
+            QPushButton *button = makeButton(valueText, objectName, row);
+            button->setMinimumHeight(64);
+            button->setStyleSheet("font-size:20px; font-weight:700;");
+            rowLayout->addWidget(button, 1);
+        }
+        parent->addWidget(row);
     };
-    for (int i = 0; i < 3; ++i) {
-        QPushButton *button = makeButton(zeros[i].text, zeros[i].name, right,
-                                         i == 2 ? QString("primary") : QString());
-        button->setMinimumHeight(68);
-        button->setStyleSheet("font-size:14px; font-weight:700;");
-        zeroActions->addWidget(button, 0, i);
-    }
-    rightLayout->addLayout(zeroActions);
 
-    layout->addWidget(right, 2);
+    addStepRow(leftLayout, "Step XY", "XY", {0.01, 0.1, 1.0, 5.0, 10.0});
+    addStepRow(leftLayout, "Step Z", "Z", {0.01, 0.1, 1.0, 5.0});
+    layout->addWidget(left);
+
+    // Right area: home/unlock/reset, zeroing and jog-feed control.
+    QWidget *right = new QWidget(page);
+    right->setFixedWidth(360);
+    QGridLayout *rightLayout = new QGridLayout(right);
+    rightLayout->setContentsMargins(0, 0, 0, 0);
+    rightLayout->setHorizontalSpacing(8);
+    rightLayout->setVerticalSpacing(8);
+
+    const struct { const char *name; const char *text; int row; int col; } actions[] = {
+        {"btnHome", "Home", 0, 0}, {"btnUnlock", "Unlock", 0, 1},
+        {"btnReset", "Reset", 1, 0}, {"btnSpindle", "Spindle off", 1, 1},
+        {"btnZeroZ", "Zero Z", 2, 0}, {"btnZeroXY", "Zero XY", 2, 1}
+    };
+    for (const auto &item : actions) {
+        QPushButton *button = makeButton(item.text, item.name, right);
+        button->setMinimumHeight(112);
+        button->setStyleSheet("font-size:20px; font-weight:600;");
+        rightLayout->addWidget(button, item.row, item.col);
+    }
+
+    QPushButton *goZero = makeButton("Go to XY zero", "btnGoXYZero", right, "primary");
+    goZero->setMinimumHeight(72);
+    goZero->setStyleSheet("font-size:22px; font-weight:700;");
+    rightLayout->addWidget(goZero, 3, 0, 1, 2);
+
+    QWidget *feedRow = makeCard(right);
+    QHBoxLayout *feedLayout = new QHBoxLayout(feedRow);
+    feedLayout->setContentsMargins(14, 4, 14, 4);
+    QLabel *feedLabel = new QLabel("Jog feed (mm/min)", feedRow);
+    feedLabel->setProperty("muted", true);
+    feedLabel->setStyleSheet("font-size:14px;");
+    feedLayout->addWidget(feedLabel, 1);
+    QDoubleSpinBox *feed = new QDoubleSpinBox(feedRow);
+    feed->setObjectName("spinJogFeed");
+    feed->setRange(1.0, 2000.0);
+    feed->setDecimals(0);
+    feed->setSingleStep(10.0);
+    feed->setValue(295.0);
+    feed->setButtonSymbols(QAbstractSpinBox::NoButtons);
+    feed->setAlignment(Qt::AlignRight);
+    feed->setMinimumWidth(90);
+    feed->setStyleSheet("font-size:22px; font-weight:700; border:0; background:transparent;");
+    feedLayout->addWidget(feed);
+    rightLayout->addWidget(feedRow, 4, 0, 1, 2);
+
+    rightLayout->setRowStretch(0, 1);
+    rightLayout->setRowStretch(1, 1);
+    rightLayout->setRowStretch(2, 1);
+    layout->addWidget(right);
+
     return page;
 }
 
@@ -673,7 +671,6 @@ QWidget *SmartCncUi::buildSettingsPage()
 }
 
 QWidget *SmartCncUi::visualizerHost() const { return m_visualizerHost; }
-QWidget *SmartCncUi::jogVisualizerHost() const { return m_jogVisualizerHost; }
 QWidget *SmartCncUi::heightMapHost() const { return m_heightMapHost; }
 QPushButton *SmartCncUi::button(const QString &name) const { return findChild<QPushButton *>(name); }
 QToolButton *SmartCncUi::navButton(const QString &name) const { return findChild<QToolButton *>(name); }
@@ -683,8 +680,36 @@ QListWidget *SmartCncUi::recentFilesList() const { return findChild<QListWidget 
 
 bool SmartCncUi::visualizerPageActive() const
 {
-    return m_pages && (m_pages->currentIndex() == 1 || m_pages->currentIndex() == 3);
+    return m_pages && m_pages->currentIndex() == 3;
 }
+
+void SmartCncUi::setJogSteps(double xy, double z)
+{
+    m_jogStepXY = xy;
+    m_jogStepZ = z;
+
+    const struct { const char *axis; double value; } active[] = {
+        {"XY", m_jogStepXY}, {"Z", m_jogStepZ}
+    };
+    for (const auto &selection : active) {
+        const QString prefix = QString("btnStep%1_").arg(selection.axis);
+        const QList<QPushButton *> buttons = findChildren<QPushButton *>();
+        for (QPushButton *button : buttons) {
+            if (!button->objectName().startsWith(prefix))
+                continue;
+            bool ok = false;
+            const double buttonValue = button->text().toDouble(&ok);
+            const bool selected = ok && qFuzzyCompare(buttonValue + 1.0, selection.value + 1.0);
+            button->setProperty("primary", selected);
+            button->style()->unpolish(button);
+            button->style()->polish(button);
+            button->update();
+        }
+    }
+}
+
+double SmartCncUi::jogStepXY() const { return m_jogStepXY; }
+double SmartCncUi::jogStepZ() const { return m_jogStepZ; }
 
 void SmartCncUi::showPage(int page)
 {

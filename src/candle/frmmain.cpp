@@ -4652,6 +4652,21 @@ void frmMain::loadPlugins()
 
 void frmMain::grblReset()
 {
+    const bool smartProbeWasPending = m_smartProbeTouchOffPending;
+    m_smartProbeTouchOffPending = false;
+    m_smartMotionSequence = SmartMotionNone;
+    m_smartMotionCompletionCommand.clear();
+    m_smartMotionAwaitingIdle = false;
+    m_smartToolChangePending = false;
+    m_smartToolChangeReady = false;
+    m_smartToolChangeProbed = false;
+    m_smartToolChangeHasJob = false;
+    if (m_smartUi) {
+        m_smartUi->hideToolChangeDialog();
+        if (smartProbeWasPending)
+            m_smartUi->setDetectedZ(tr("probe interrupted"));
+    }
+
     m_currentConnection->send("\x18");
 
     setSenderState(SenderStopped);

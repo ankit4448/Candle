@@ -527,13 +527,14 @@ void frmMain::initSmartUi()
             return;
 
         if (!m_currentConnection || !m_currentConnection->isConnected() ||
-            m_senderState != SenderStopped || m_sdRun || m_deviceState != DeviceIdle)
+            m_senderState != SenderStopped || m_sdRun || m_heightMapMode ||
+            m_deviceState != DeviceIdle)
             return;
 
         m_smartProbePlateThickness = plate;
         m_smartProbeTouchOffPending = true;
         m_smartUi->setDetectedZ(tr("probing..."));
-        const QString command = QString("G21G91G38.2Z-10F%1").arg(feed, 0, 'f', 0);
+        const QString command = QString("G21G91G94G38.2Z-10F%1").arg(feed, 0, 'f', 0);
         sendCommand(command, -1, m_settings->showUICommands());
     });
 

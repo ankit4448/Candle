@@ -159,72 +159,53 @@ void frmMain::initSmartUi()
             loadRecentProgram(list->currentItem()->data(Qt::UserRole).toString());
     });
 
-    // Jog increments and feed are routed into Candle's existing jog controls.
+    // Smart UI jog values are always metric, independent of Candle's display-unit setting.
     QComboBox *stepXY = m_smartUi->combo("comboStepXY");
     QComboBox *stepZ = m_smartUi->combo("comboStepZ");
     QComboBox *jogFeed = m_smartUi->combo("comboJogFeed");
-    if (stepXY) {
-        connect(stepXY, &QComboBox::currentTextChanged, this, [this](const QString &value) {
-            ui->cboJogStep->setCurrentText(value);
-        });
-        ui->cboJogStep->setCurrentText(stepXY->currentText());
+
+    auto sendSmartJog = [this, stepXY, stepZ, jogFeed](double dx, double dy, double dz) {
+        if (!m_currentConnection || !m_currentConnection->isConnected() ||
+            m_senderState != SenderStopped || m_sdRun || m_deviceState != DeviceIdle)
+            return;
+        if (!stepXY || !stepZ || !jogFeed)
+            return;
+
+        bool stepOk = false;
+        bool feedOk = false;
+        const double stepMm = (dz != 0.0 ? stepZ : stepXY)->currentText().toDouble(&stepOk);
+        const double feedMm = jogFeed->currentText().toDouble(&feedOk);
+        if (!stepOk || !feedOk || stepMm <= 0.0 || feedMm <= 0.0)
+            return;
+
+        const QString command = QString("$J=G21G91X%1Y%2Z%3F%4")
+            .arg(dx * stepMm, 0, 'f', 3)
+            .arg(dy * stepMm, 0, 'f', 3)
+            .arg(dz * stepMm, 0, 'f', 3)
+            .arg(feedMm, 0, 'f', 0);
+        sendCommand(command, -3, m_settings->showUICommands());
+    };
+
+    const struct { const char *name; double dx; double dy; double dz; } jogMoves[] = {
+        {"btnJogNW", -1,  1,  0}, {"btnJogYPlus",  0,  1,  0},
+        {"btnJogNE",  1,  1,  0}, {"btnJogZPlus",  0,  0,  1},
+        {"btnJogXMinus", -1, 0, 0}, {"btnJogXPlus", 1, 0, 0},
+        {"btnJogZMinus", 0, 0, -1}, {"btnJogSW", -1, -1, 0},
+        {"btnJogYMinus", 0, -1, 0}, {"btnJogSE", 1, -1, 0}
+    };
+    for (const auto &move : jogMoves) {
+        QPushButton *button = m_smartUi->button(move.name);
+        if (button) {
+            connect(button, &QPushButton::clicked, this,
+                    [sendSmartJog, move] {
+                sendSmartJog(move.dx, move.dy, move.dz);
+            });
+        }
     }
-    if (jogFeed) {
-        connect(jogFeed, &QComboBox::currentTextChanged, this, [this](const QString &value) {
-            ui->cboJogFeed->setCurrentText(value);
-        });
-        ui->cboJogFeed->setCurrentText(jogFeed->currentText());
-    }
-
-    auto bindJog = [this](const char *buttonName,
-                          void (frmMain::*pressed)(), void (frmMain::*released)()) {
-        QPushButton *button = m_smartUi->button(buttonName);
-        if (!button) return;
-        connect(button, &QPushButton::pressed, this, [this, pressed] {
-            (this->*pressed)();
-        });
-        connect(button, &QPushButton::released, this, [this, released] {
-            (this->*released)();
-        });
-    };
-    bindJog("btnJogYPlus", &frmMain::on_cmdYPlus_pressed, &frmMain::on_cmdYPlus_released);
-    bindJog("btnJogYMinus", &frmMain::on_cmdYMinus_pressed, &frmMain::on_cmdYMinus_released);
-    bindJog("btnJogXPlus", &frmMain::on_cmdXPlus_pressed, &frmMain::on_cmdXPlus_released);
-    bindJog("btnJogXMinus", &frmMain::on_cmdXMinus_pressed, &frmMain::on_cmdXMinus_released);
-
-    // Diagonal step-jog sends one combined vector, not two sequential axis moves.
-    auto bindDiagonal = [this](const char *name, double dx, double dy) {
-        QPushButton *button = m_smartUi->button(name);
-        if (!button) return;
-        connect(button, &QPushButton::pressed, this, [this, dx, dy] {
-            m_jogVector = QVector4D(dx, dy, 0, 0);
-            jogStep();
-            m_jogVector = QVector4D();
-        });
-    };
-    bindDiagonal("btnJogNW", -1, 1);
-    bindDiagonal("btnJogNE", 1, 1);
-    bindDiagonal("btnJogSW", -1, -1);
-    bindDiagonal("btnJogSE", 1, -1);
-
-    auto bindZJog = [this, stepXY, stepZ](const char *name, bool positive) {
-        QPushButton *button = m_smartUi->button(name);
-        if (!button || !stepXY || !stepZ) return;
-        connect(button, &QPushButton::pressed, this, [this, stepZ, positive] {
-            ui->cboJogStep->setCurrentText(stepZ->currentText());
-            if (positive) on_cmdZPlus_pressed(); else on_cmdZMinus_pressed();
-        });
-        connect(button, &QPushButton::released, this, [this, stepXY, positive] {
-            if (positive) on_cmdZPlus_released(); else on_cmdZMinus_released();
-            ui->cboJogStep->setCurrentText(stepXY->currentText());
-        });
-    };
-    bindZJog("btnJogZPlus", true);
-    bindZJog("btnJogZMinus", false);
 
     connect(m_smartUi->button("btnJogStop"), &QPushButton::clicked, this, [this] {
         if (m_currentConnection && m_currentConnection->isConnected())
-            on_cmdStop_clicked();
+            m_currentConnection->send("\\x85");
     });
     if (QPushButton *safeZ = m_smartUi->button("btnJogSafeZ")) {
         safeZ->setEnabled(false);
@@ -488,23 +469,29 @@ void frmMain::updateSmartUi()
     if (QPushButton *abort = m_smartUi->button("btnJobAbort"))
         abort->setEnabled(m_senderState != SenderStopped && m_senderState != SenderStopping);
     if (QPushButton *home = m_smartUi->button("btnHome"))
-        home->setEnabled(connected && m_senderState == SenderStopped);
+        home->setEnabled(connected && m_senderState == SenderStopped && !m_sdRun &&
+                         (m_deviceState == DeviceIdle || m_deviceState == DeviceAlarm));
     if (QPushButton *unlock = m_smartUi->button("btnUnlock"))
-        unlock->setEnabled(connected && m_senderState == SenderStopped);
+        unlock->setEnabled(connected && m_senderState == SenderStopped &&
+                           m_deviceState == DeviceAlarm);
     if (QPushButton *reset = m_smartUi->button("btnReset"))
         reset->setEnabled(connected);
     if (QPushButton *spindle = m_smartUi->button("btnSpindle"))
-        spindle->setEnabled(connected && m_senderState == SenderStopped);
+        spindle->setEnabled(machineIdle && m_senderState == SenderStopped && !m_sdRun);
     const QStringList jogNames = {
         "btnJogNW","btnJogYPlus","btnJogNE","btnJogZPlus",
         "btnJogXMinus","btnJogStop","btnJogXPlus","btnJogZMinus",
         "btnJogSW","btnJogYMinus","btnJogSE"
     };
-    const bool canJog = connected && m_senderState == SenderStopped && !m_sdRun;
+    const bool machineIdle = connected && m_deviceState == DeviceIdle;
+    const bool canJog = machineIdle && m_senderState == SenderStopped && !m_sdRun;
     for (const QString &name : jogNames) {
+        if (name == "btnJogStop") continue;
         if (QPushButton *button = m_smartUi->button(name))
             button->setEnabled(canJog);
     }
+    if (QPushButton *stopJog = m_smartUi->button("btnJogStop"))
+        stopJog->setEnabled(connected && m_deviceState == DeviceJog);
     if (QComboBox *step = m_smartUi->combo("comboStepXY")) step->setEnabled(canJog);
     if (QComboBox *step = m_smartUi->combo("comboStepZ")) step->setEnabled(canJog);
     if (QComboBox *feed = m_smartUi->combo("comboJogFeed")) feed->setEnabled(canJog);
@@ -520,9 +507,9 @@ void frmMain::updateSmartUi()
         pause->setEnabled(connected && !ui->cmdHold->isChecked() &&
                           (m_senderState == SenderTransferring || m_senderState == SenderStopping));
     if (QPushButton *zeroXY = m_smartUi->button("btnZeroXY"))
-        zeroXY->setEnabled(connected && m_senderState == SenderStopped);
+        zeroXY->setEnabled(machineIdle && m_senderState == SenderStopped && !m_sdRun);
     if (QPushButton *zeroZ = m_smartUi->button("btnZeroZ"))
-        zeroZ->setEnabled(connected && m_senderState == SenderStopped);
+        zeroZ->setEnabled(machineIdle && m_senderState == SenderStopped && !m_sdRun);
     if (QPushButton *goZero = m_smartUi->button("btnGoXYZero"))
-        goZero->setEnabled(connected && m_senderState == SenderStopped);
+        goZero->setEnabled(machineIdle && m_senderState == SenderStopped && !m_sdRun);
 }

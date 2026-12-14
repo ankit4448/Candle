@@ -254,33 +254,66 @@ void frmMain::initSmartUi()
             QMessageBox::warning(this, tr("Probe"), tr("Connect to the GRBL controller first."));
             return;
         }
-        if (m_senderState != SenderStopped) {
-            QMessageBox::warning(this, tr("Probe"), tr("Stop the current operation before probing."));
+        if (m_senderState != SenderStopped || m_sdRun || m_deviceState != DeviceIdle) {
+            QMessageBox::warning(this, tr("Probe"),
+                tr("The machine must be connected and in GRBL Idle state before probing."));
             return;
         }
+
+        const double sizeX = spin("spinSizeX")->value();
+        const double sizeY = spin("spinSizeY")->value();
+        const double zTop = spin("spinZTop")->value();
+        const double zBottom = spin("spinZBottom")->value();
+        const double probeFeed = spin("spinProbeFeed")->value();
         const int pointsX = spin("spinPointsX")->value();
         const int pointsY = spin("spinPointsY")->value();
-        const QString confirmText = tr("Start PCB height-map probing (%1 x %2 points)? Make sure the probe clip is connected and the board is secured.")
-            .arg(pointsX).arg(pointsY);
+
+        if (sizeX <= 0.0 || sizeY <= 0.0 || probeFeed <= 0.0 ||
+            pointsX < 2 || pointsY < 2) {
+            QMessageBox::warning(this, tr("Probe"), tr("Check the PCB size, grid points and probe feed."));
+            return;
+        }
+        if (zTop <= 0.0 || zBottom >= 0.0 || zTop <= zBottom) {
+            QMessageBox::warning(this, tr("Probe"),
+                tr("Z top must be above the PCB work zero, and Z bottom must be below it."));
+            return;
+        }
+
+        const QString confirmText = tr(
+            "Start PCB height-map probing (%1 x %2 points) over %3 x %4 mm? "
+            "Z travel: %5 to %6 mm at %7 mm/min. Make sure the probe clip is connected "
+            "and the board is secured.")
+            .arg(pointsX).arg(pointsY)
+            .arg(sizeX, 0, 'f', 2).arg(sizeY, 0, 'f', 2)
+            .arg(zTop, 0, 'f', 2).arg(zBottom, 0, 'f', 2)
+            .arg(probeFeed, 0, 'f', 0);
         if (QMessageBox::question(this, tr("Confirm probing"), confirmText,
                                   QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
             return;
+
+        // Re-check the live machine state after the confirmation dialog.
+        if (!m_currentConnection || !m_currentConnection->isConnected() ||
+            m_senderState != SenderStopped || m_sdRun || m_deviceState != DeviceIdle) {
+            QMessageBox::warning(this, tr("Probe"),
+                tr("Machine state changed. Return to Idle before starting the probe cycle."));
+            return;
+        }
 
         if (!m_heightMapMode)
             ui->cmdHeightMapMode->setChecked(true);
 
         m_settingsLoading = true;
-        ui->txtHeightMapBorderX->setValue(ui->txtWPosX->value());
-        ui->txtHeightMapBorderY->setValue(ui->txtWPosY->value());
-        ui->txtHeightMapBorderWidth->setValue(spin("spinSizeX")->value());
-        ui->txtHeightMapBorderHeight->setValue(spin("spinSizeY")->value());
-        ui->txtHeightMapOriginX->setValue(ui->txtWPosX->value());
-        ui->txtHeightMapOriginY->setValue(ui->txtWPosY->value());
-        ui->txtHeightMapGridX->setValue(spin("spinPointsX")->value());
-        ui->txtHeightMapGridY->setValue(spin("spinPointsY")->value());
-        ui->txtHeightMapGridZTop->setValue(spin("spinZTop")->value());
-        ui->txtHeightMapGridZBottom->setValue(spin("spinZBottom")->value());
-        ui->txtHeightMapProbeFeed->setValue(spin("spinProbeFeed")->value());
+        ui->txtHeightMapBorderX->setValue(toMetric(ui->txtWPosX->value()));
+        ui->txtHeightMapBorderY->setValue(toMetric(ui->txtWPosY->value()));
+        ui->txtHeightMapBorderWidth->setValue(sizeX);
+        ui->txtHeightMapBorderHeight->setValue(sizeY);
+        ui->txtHeightMapOriginX->setValue(toMetric(ui->txtWPosX->value()));
+        ui->txtHeightMapOriginY->setValue(toMetric(ui->txtWPosY->value()));
+        ui->txtHeightMapGridX->setValue(pointsX);
+        ui->txtHeightMapGridY->setValue(pointsY);
+        ui->txtHeightMapGridZTop->setValue(zTop);
+        ui->txtHeightMapGridZBottom->setValue(zBottom);
+        ui->txtHeightMapProbeFeed->setValue(probeFeed);
         m_settingsLoading = false;
 
         newHeightmap();
@@ -288,11 +321,17 @@ void frmMain::initSmartUi()
             QMessageBox::warning(this, tr("Probe"), tr("Candle could not enter height-map mode."));
             return;
         }
+
+        if (m_deviceState != DeviceIdle || m_senderState != SenderStopped || m_sdRun) {
+            QMessageBox::warning(this, tr("Probe"),
+                tr("Machine state changed while preparing the probe program. No probe commands were started."));
+            return;
+        }
+
         on_cmdFileSend_clicked();
         showSmartPage(2);
         updateSmartUi();
     });
-
     connect(m_smartUi->button("btnProbeCancel"), &QPushButton::clicked, this, [this] {
         if (m_heightMapMode && m_senderState != SenderStopped)
             on_cmdFileAbort_clicked();
@@ -300,24 +339,50 @@ void frmMain::initSmartUi()
             on_cmdFileReset_clicked();
     });
     connect(m_smartUi->button("btnProbeApply"), &QPushButton::clicked, this, [this] {
-        if (!m_heightMapMode || m_senderState != SenderStopped) {
+        if (!m_heightMapMode || m_senderState != SenderStopped || m_sdRun) {
             QMessageBox::information(this, tr("Height map"),
                 tr("Finish the probing cycle before applying the height map."));
             return;
         }
+
+        int completedPoints = 0;
+        const int totalPoints = m_heightMapModel.rowCount() * m_heightMapModel.columnCount();
+        for (int row = 0; row < m_heightMapModel.rowCount(); ++row) {
+            for (int col = 0; col < m_heightMapModel.columnCount(); ++col) {
+                const QVariant value = m_heightMapModel.data(
+                    m_heightMapModel.index(row, col), Qt::UserRole);
+                if (value.isValid() && !qIsNaN(value.toDouble()))
+                    ++completedPoints;
+            }
+        }
+        if (totalPoints <= 0 || completedPoints != totalPoints) {
+            QMessageBox::warning(this, tr("Height map"),
+                tr("The height map is incomplete (%1 of %2 points). Probe all points before applying it.")
+                    .arg(completedPoints).arg(totalPoints));
+            return;
+        }
+
         if (m_programModel.rowCount() <= 1) {
             QMessageBox::information(this, tr("Height map"),
-                tr("Load a G-code program before applying the height map."));
+                tr("Height map is ready. Load a G-code program before applying compensation."));
+            ui->cmdHeightMapMode->setChecked(false);
             showSmartPage(0);
             return;
         }
+
         ui->cmdHeightMapMode->setChecked(false);
         if (!ui->chkHeightMapUse->isChecked() && ui->chkHeightMapUse->isEnabled())
             ui->chkHeightMapUse->click();
         showSmartPage(3);
     });
     connect(m_smartUi->button("btnProbeClear"), &QPushButton::clicked, this, [this] {
-        if (!m_heightMapMode) ui->cmdHeightMapMode->setChecked(true);
+        if (m_senderState != SenderStopped || m_sdRun) {
+            QMessageBox::warning(this, tr("Height map"),
+                tr("Stop the current operation before clearing probe data."));
+            return;
+        }
+        if (!m_heightMapMode)
+            ui->cmdHeightMapMode->setChecked(true);
         on_cmdFileReset_clicked();
         updateSmartUi();
     });
@@ -444,8 +509,9 @@ void frmMain::updateSmartUi()
         hint = tr("Height-map probing");
 
     m_smartUi->setStatus(state, hint, connected);
-    m_smartUi->setCoordinates(ui->txtWPosX->value(), ui->txtWPosY->value(), ui->txtWPosZ->value(),
-                              ui->txtMPosX->value(), ui->txtMPosY->value(), ui->txtMPosZ->value());
+    m_smartUi->setCoordinates(toMetric(ui->txtWPosX->value()), toMetric(ui->txtWPosY->value()),
+                              toMetric(ui->txtWPosZ->value()), toMetric(ui->txtMPosX->value()),
+                              toMetric(ui->txtMPosY->value()), toMetric(ui->txtMPosZ->value()));
 
     const int lineCount = qMax(0, m_programModel.rowCount() - 1);
     m_smartUi->setLoadedFile(m_programFileName, lineCount);
@@ -528,11 +594,15 @@ void frmMain::updateSmartUi()
     if (QPushButton *softStop = m_smartUi->button("btnEmergencyStop"))
         softStop->setEnabled(connected);
     if (QPushButton *probeStart = m_smartUi->button("btnProbeStart"))
-        probeStart->setEnabled(connected && m_senderState == SenderStopped);
+        probeStart->setEnabled(machineIdle && m_senderState == SenderStopped && !m_sdRun);
     if (QPushButton *probeCancel = m_smartUi->button("btnProbeCancel"))
-        probeCancel->setEnabled(m_heightMapMode && m_senderState != SenderStopped);
+        probeCancel->setEnabled(m_heightMapMode && m_senderState != SenderStopped &&
+                                m_senderState != SenderStopping);
     if (QPushButton *probeApply = m_smartUi->button("btnProbeApply"))
-        probeApply->setEnabled(m_heightMapMode && m_senderState == SenderStopped && totalPoints > 0 && probed == totalPoints);
+        probeApply->setEnabled(m_heightMapMode && m_senderState == SenderStopped &&
+                               !m_sdRun && totalPoints > 0 && probed == totalPoints);
+    if (QPushButton *probeClear = m_smartUi->button("btnProbeClear"))
+        probeClear->setEnabled(m_senderState == SenderStopped && !m_sdRun);
     if (QPushButton *pause = m_smartUi->button("btnJobPause"))
         pause->setEnabled(connected && !ui->cmdHold->isChecked() &&
                           (m_senderState == SenderTransferring || m_senderState == SenderStopping));

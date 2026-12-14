@@ -587,6 +587,8 @@ void frmMain::initSmartUi()
         if (!m_heightMapMode)
             ui->cmdHeightMapMode->setChecked(true);
         newHeightmap();
+        if (m_heightMapMode)
+            ui->cmdHeightMapMode->setChecked(false);
         updateSmartUi();
     });
 
@@ -796,7 +798,7 @@ void frmMain::updateSmartUi()
         probeStart->setEnabled(machineIdle && m_senderState == SenderStopped &&
                                !m_sdRun && !m_heightMapMode &&
                                !m_smartProbeTouchOffPending && lineCount > 0);
-    const bool canEditProbe = m_senderState == SenderStopped && !m_sdRun && !m_heightMapMode;
+    const bool canEditProbe = m_senderState == SenderStopped && !m_sdRun;
     const QStringList probeFields = {
         "btnProbePlate", "btnProbeSizeX", "btnProbeSizeY", "btnProbePointsX",
         "btnProbePointsY", "btnProbeZTop", "btnProbeZBottom", "btnProbeFeed"
@@ -807,7 +809,7 @@ void frmMain::updateSmartUi()
     }
     if (QPushButton *probeZ = m_smartUi->button("btnProbeZ"))
         probeZ->setEnabled(machineIdle && m_senderState == SenderStopped &&
-                           !m_sdRun && !m_heightMapMode && !m_smartProbeTouchOffPending);
+                           !m_sdRun && !m_smartProbeTouchOffPending);
     if (QPushButton *probeCancel = m_smartUi->button("btnProbeCancel"))
         probeCancel->setEnabled(m_heightMapMode && m_senderState != SenderStopped &&
                                 m_senderState != SenderStopping);

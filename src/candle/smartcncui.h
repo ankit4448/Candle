@@ -11,6 +11,7 @@ class QListWidget;
 class QProgressBar;
 class QPushButton;
 class QStackedWidget;
+class QToolButton;
 
 class SmartCncUi : public QWidget
 {
@@ -20,6 +21,7 @@ public:
     QWidget *visualizerHost() const;
     QWidget *heightMapHost() const;
     QPushButton *button(const QString &objectName) const;
+    QToolButton *navButton(const QString &objectName) const;
     QComboBox *combo(const QString &objectName) const;
     QListWidget *recentFilesList() const;
 

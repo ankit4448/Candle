@@ -205,6 +205,8 @@ void frmMain::initVariables()
     // Connection
     m_currentConnection = nullptr;
     m_smartUi = nullptr;
+    m_smartProbeTouchOffPending = false;
+    m_smartProbePlateThickness = 0.0;
 }
 
 void frmMain::initUi()
@@ -1944,6 +1946,14 @@ void frmMain::on_sliProgram_valueChanged(int value)
 
 void frmMain::onConnectionDataReceived(QString data)
 {
+    if (m_smartProbeTouchOffPending &&
+        data.contains("ALARM: Probe fail", Qt::CaseInsensitive)) {
+        m_smartProbeTouchOffPending = false;
+        if (m_smartUi)
+            m_smartUi->setDetectedZ(tr("probe failed - check clip"));
+        updateSmartUi();
+    }
+
     // Filter prereset responses
     if (m_reseting) {
         if (!dataIsReset(data)) return;
@@ -2410,19 +2420,49 @@ void frmMain::onConnectionDataReceived(QString data)
                     m_queue.clear();
                 }
 
-                // Update probe coords on user commands
+                // Update probe coordinates from a user-issued G38.2 command.
                 if (uncomment.contains("G38.2") && ca.tableIndex < 0) {
-                    static QRegExp PRB(".*PRB:([^,]*),([^,]*),([^,:]*)(?:,([^,:]*))*");
+                    static QRegExp PRB(".*PRB:([^,]*),([^,]*),([^,:]*)(?:,([^,:]*))?:([01])");
                     if (PRB.indexIn(response) != -1) {
-                        m_scriptApp->device()->setProbeCoordinates(PRB.cap(1).toDouble(), PRB.cap(2).toDouble(),
-                            PRB.cap(3).toDouble(), PRB.cap(4).toDouble());
+                        const double probeX = PRB.cap(1).toDouble();
+                        const double probeY = PRB.cap(2).toDouble();
+                        const double probeZ = PRB.cap(3).toDouble();
+                        const double probeA = PRB.cap(4).toDouble();
+                        const bool probeSuccess = PRB.cap(5) == "1";
 
-                        // TODO: remove
-                        m_storedVars.setCoords("PRB", QVector3D(
-                            PRB.cap(1).toDouble(),
-                            PRB.cap(2).toDouble(),
-                            PRB.cap(3).toDouble()
-                        ));
+                        m_scriptApp->device()->setProbeCoordinates(
+                            probeX, probeY, probeZ, probeA);
+
+                        m_storedVars.setCoords("PRB", QVector3D(probeX, probeY, probeZ));
+
+                        if (m_smartProbeTouchOffPending) {
+                            if (probeSuccess && qIsFinite(probeZ)) {
+                                // The probing move was explicitly G21/G91. In GRBL's probe
+                                // report Z is therefore already millimetres, regardless of UI units.
+                                if (m_smartUi)
+                                    m_smartUi->setDetectedZ(
+                                        QString("%1 mm").arg(probeZ, 0, 'f', 3));
+
+                                // The plate top is the probe contact point; assigning its
+                                // thickness as the work Z makes the PCB surface Z=0 after
+                                // the plate is removed.
+                                const QString setWorkZ = QString("G21G90G92Z%1")
+                                    .arg(m_smartProbePlateThickness, 0, 'f', 3);
+                                sendCommand(setWorkZ, -1, m_settings->showUICommands());
+                                sendCommand(m_settings->units() ? "G20" : "G21",
+                                            -1, m_settings->showUICommands());
+                            } else if (m_smartUi) {
+                                m_smartUi->setDetectedZ(tr("probe failed"));
+                            }
+
+                            m_smartProbeTouchOffPending = false;
+                            updateSmartUi();
+                        }
+                    } else if (m_smartProbeTouchOffPending) {
+                        m_smartProbeTouchOffPending = false;
+                        if (m_smartUi)
+                            m_smartUi->setDetectedZ(tr("no probe result"));
+                        updateSmartUi();
                     }
                 }
 

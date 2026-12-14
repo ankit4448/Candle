@@ -22,6 +22,7 @@
 #include <QPainterPath>
 #include <QPixmap>
 #include <QIcon>
+#include <QtMath>
 #include <QStyle>
 
 

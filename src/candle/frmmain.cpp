@@ -6531,17 +6531,28 @@ void frmMain::completeTransfer()
     // Send end commands
     if (m_settings->useEndCommands()) sendCommands(m_settings->endCommands());
 
-    // Show message box
+    // Show the Smart CNC completion dialog when the customer UI is active.
     qApp->beep();
     m_timerStateQuery.stop();
     m_timerConnection.stop();
 
-    QMessageBox::information(this, qApp->applicationDisplayName(), tr("Job done.\nTime elapsed: %1")
-                                .arg(ui->glwVisualizer->spendTime().toString("hh:mm:ss")));
+    const bool smartJobComplete = m_smartUi && !m_heightMapMode;
+    const int elapsedMs = qMax(0, m_startTime.elapsed());
+    const QString elapsed = QTime(0, 0).addMSecs(elapsedMs).toString("hh:mm:ss");
+    if (smartJobComplete) {
+        m_smartUi->setJobProgress(100, elapsed);
+        m_smartUi->showJobCompleteDialog(QFileInfo(m_programFileName).fileName(), elapsed);
+        m_smartUi->setJobProgress(0, tr("Estimated --"));
+    } else {
+        QMessageBox::information(this, qApp->applicationDisplayName(),
+            tr("Job done.\\nTime elapsed: %1").arg(ui->glwVisualizer->spendTime().toString("hh:mm:ss")));
+    }
 
     m_timerStateQuery.setInterval(m_settings->queryStateTime());
     m_timerConnection.start();
     m_timerStateQuery.start();
+    if (m_smartUi)
+        updateSmartUi();
 }
 
 QString frmMain::getLineInitCommands(int row)

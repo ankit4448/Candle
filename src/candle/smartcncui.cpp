@@ -616,6 +616,16 @@ void SmartCncUi::setRecentFiles(const QStringList &paths)
 {
     QListWidget *list = recentFilesList();
     if (!list) return;
+    bool unchanged = list->count() == paths.size();
+    if (unchanged) {
+        for (int i = 0; i < paths.size(); ++i) {
+            if (list->item(i)->data(Qt::UserRole).toString() != paths.at(i)) {
+                unchanged = false;
+                break;
+            }
+        }
+    }
+    if (unchanged) return;
     list->clear();
     for (const QString &path : paths) {
         if (path.isEmpty()) continue;

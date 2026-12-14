@@ -3,7 +3,6 @@
 #include <QAbstractSpinBox>
 
 #include <QComboBox>
-#include <QCheckBox>
 #include <QDoubleSpinBox>
 #include <QFrame>
 #include <QGridLayout>

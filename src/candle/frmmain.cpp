@@ -2498,7 +2498,7 @@ void frmMain::onConnectionDataReceived(QString data)
 
                         // Store Z in table
                         m_heightMapModel.setData(m_heightMapModel.index(row, column), z, Qt::UserRole);
-                        ui->tblHeightMap->update(m_heightMapModel.index(m_heightMapModel.rowCount() - 1 - row, column));
+                        ui->tblHeightMap->update(m_heightMapModel.index(row, column));
                         updateHeightMapInterpolationDrawer();
                     }
 

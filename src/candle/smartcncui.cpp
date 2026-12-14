@@ -871,9 +871,8 @@ void SmartCncUi::setLoadedFile(const QString &fileName, int lineCount)
     QLabel *loaded = findChild<QLabel *>("lblLoadedFile");
     QLabel *jobFile = findChild<QLabel *>("lblJobFile");
     if(loaded && loaded->text() != display) loaded->setText(display);
-    const QString detail = fileName.isEmpty() ? display :
-        QString("%1  •  %2 lines").arg(display).arg(qMax(0,lineCount));
-    if(jobFile && jobFile->text() != detail) jobFile->setText(detail);
+    Q_UNUSED(lineCount)
+    if (jobFile && jobFile->text() != display) jobFile->setText(display);
 }
 
 void SmartCncUi::setJobProgress(int percent, const QString &timeText)

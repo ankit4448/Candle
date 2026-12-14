@@ -1002,7 +1002,11 @@ void SmartCncUi::updateToolChangeDialog(bool hasJob, const QString &status, bool
     if (QLabel *message = m_toolChangeDialog->findChild<QLabel *>("lblToolChangeStatus"))
         message->setText(status);
     if (QPushButton *probe = m_toolChangeDialog->findChild<QPushButton *>("btnToolChangeProbe")) {
-        probe->setEnabled(!status.contains("probing", Qt::CaseInsensitive));
+        const bool touchOffBusy =
+            status.contains("probing", Qt::CaseInsensitive) ||
+            status.contains("touching off", Qt::CaseInsensitive) ||
+            status.contains("applying", Qt::CaseInsensitive);
+        probe->setEnabled(!touchOffBusy);
         probe->setText(probed ? tr("Probe again") : tr("Probe Z"));
     }
     if (QPushButton *resume = m_toolChangeDialog->findChild<QPushButton *>("btnToolChangeResume")) {

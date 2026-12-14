@@ -168,6 +168,9 @@ void frmMain::initSmartUi()
     if (m_smartUi->heightMapHost()->layout())
         m_smartUi->heightMapHost()->layout()->addWidget(ui->tblHeightMap);
     ui->tblHeightMap->setVisible(true);
+    ui->tblHeightMap->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    ui->tblHeightMap->setSelectionMode(QAbstractItemView::NoSelection);
+    ui->tblHeightMap->setFocusPolicy(Qt::NoFocus);
 
     // Remove the legacy desktop panels from the customer-facing screen.
     ui->menuBar->hide();

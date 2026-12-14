@@ -1928,8 +1928,9 @@ void frmMain::on_mnuViewPanels_aboutToShow()
 
 void frmMain::on_dockVisualizer_visibilityChanged(bool visible)
 {
-    if (m_smartUi) visible = m_smartUi->isVisible();
-    ui->glwVisualizer->setUpdatesEnabled(visible);
+    if (m_smartUi)
+        visible = m_smartUi->isVisible() && m_smartUi->visualizerPageActive();
+    ui->glwVisualizer->setUpdatesEnabled(visible && !isMinimized());
 }
 
 void frmMain::on_sliProgram_valueChanged(int value)
@@ -5975,7 +5976,10 @@ bool frmMain::eventFilter(QObject *obj, QEvent *event)
 
     // Visualizer updates
     if (obj == this && event->type() == QEvent::WindowStateChange) {
-        ui->glwVisualizer->setUpdatesEnabled(!isMinimized() && ui->dockVisualizer->isVisible());
+        const bool visualizerPage = m_smartUi
+            ? m_smartUi->visualizerPageActive()
+            : ui->dockVisualizer->isVisible();
+        ui->glwVisualizer->setUpdatesEnabled(!isMinimized() && visualizerPage);
     }
 
     // Drag & drop panels

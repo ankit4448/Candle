@@ -276,7 +276,7 @@ void frmMain::initSmartUi()
     });
 
     // Smart UI jog increments and feed are metric, independent of Candle's display units.
-    QDoubleSpinBox *jogFeed = m_smartUi->spinBox("spinJogFeed");
+    QPushButton *jogFeed = m_smartUi->button("btnJogFeed");
     auto bindStepPresets = [this](const QString &axis, const QList<double> &values) {
         for (double value : values) {
             const QString objectName = QString("btnStep%1_%2")
@@ -294,6 +294,16 @@ void frmMain::initSmartUi()
     bindStepPresets("XY", {0.01, 0.1, 1.0, 5.0, 10.0});
     bindStepPresets("Z", {0.01, 0.1, 1.0, 5.0});
 
+    connect(m_smartUi->button("btnJogFeed"), &QPushButton::clicked, this, [this] {
+        if (m_senderState != SenderStopped || m_sdRun ||
+            m_smartProbeTouchOffPending || m_smartProbeOffsetPending)
+            return;
+        double selected = m_smartUi->numericValue("btnJogFeed");
+        if (showSmartNumericKeypad(this, tr("Jog feed (mm/min)"),
+                                   selected, 0, 1.0, 2000.0, &selected))
+            m_smartUi->setNumericValue("btnJogFeed", selected);
+    });
+
     auto sendSmartJog = [this, jogFeed](double dx, double dy, double dz) {
         if (!m_currentConnection || !m_currentConnection->isConnected() ||
             m_senderState != SenderStopped || m_sdRun || m_deviceState != DeviceIdle)
@@ -303,7 +313,7 @@ void frmMain::initSmartUi()
 
         const double stepMm = dz != 0.0
             ? m_smartUi->jogStepZ() : m_smartUi->jogStepXY();
-        const double feedMm = jogFeed->value();
+        const double feedMm = m_smartUi->numericValue("btnJogFeed");
         if (!qIsFinite(stepMm) || !qIsFinite(feedMm) ||
             stepMm <= 0.0 || feedMm <= 0.0)
             return;
@@ -1177,7 +1187,7 @@ void frmMain::updateSmartUi()
         if (QPushButton *step = m_smartUi->button(name))
             step->setEnabled(canJog);
     }
-    if (QDoubleSpinBox *feed = m_smartUi->spinBox("spinJogFeed"))
+    if (QPushButton *feed = m_smartUi->button("btnJogFeed"))
         feed->setEnabled(canJog);
     if (QPushButton *softStop = m_smartUi->button("btnEmergencyStop"))
         softStop->setEnabled(connected);

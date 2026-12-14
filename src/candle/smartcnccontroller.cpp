@@ -316,7 +316,13 @@ void frmMain::initSmartUi()
         if (ui->cmdFilePause->isEnabled()) ui->cmdFilePause->click();
     });
     connect(m_smartUi->button("btnJobResume"), &QPushButton::clicked, this, [this] {
-        if (ui->cmdFilePause->isEnabled()) ui->cmdFilePause->click();
+        if (ui->cmdHold->isChecked()) {
+            // Release a real-time GRBL feed hold (for example, the header soft stop).
+            ui->cmdHold->click();
+        } else if (ui->cmdFilePause->isEnabled()) {
+            // Resume Candle's normal buffered sender pause.
+            ui->cmdFilePause->click();
+        }
     });
     connect(m_smartUi->button("btnJobAbort"), &QPushButton::clicked,
             this, &frmMain::on_cmdFileAbort_clicked);
@@ -363,7 +369,7 @@ void frmMain::updateSmartUi()
     QString hint = connected ? tr("GRBL controller connected") : tr("Connect in Settings");
     if (m_senderState == SenderTransferring || m_senderState == SenderStopping)
         hint = tr("G-code job running");
-    else if (m_senderState == SenderPausing || m_senderState == SenderPaused)
+    else if (m_senderState == SenderPausing || m_senderState == SenderPaused || ui->cmdHold->isChecked())
         hint = tr("Job paused");
     else if (m_heightMapMode && m_senderState != SenderStopped)
         hint = tr("Height-map probing");
@@ -399,12 +405,12 @@ void frmMain::updateSmartUi()
         probePercent);
 
     if (QPushButton *pause = m_smartUi->button("btnJobPause")) {
-        pause->setText(m_senderState == SenderPaused ? tr("PAUSED") :
+        pause->setText(ui->cmdHold->isChecked() || m_senderState == SenderPaused ? tr("PAUSED") :
                        m_senderState == SenderPausing ? tr("PAUSING") : tr("PAUSE"));
     }
     if (QPushButton *resume = m_smartUi->button("btnJobResume"))
         resume->setEnabled(m_senderState == SenderPausing || m_senderState == SenderPaused ||
-                           m_senderState == SenderChangingTool);
+                           m_senderState == SenderChangingTool || ui->cmdHold->isChecked());
     if (QPushButton *start = m_smartUi->button("btnJobStart"))
         start->setEnabled(connected && m_senderState == SenderStopped && lineCount > 0 && !m_heightMapMode);
     if (QPushButton *abort = m_smartUi->button("btnJobAbort"))
@@ -439,7 +445,8 @@ void frmMain::updateSmartUi()
     if (QPushButton *probeApply = m_smartUi->button("btnProbeApply"))
         probeApply->setEnabled(m_heightMapMode && m_senderState == SenderStopped && totalPoints > 0 && probed == totalPoints);
     if (QPushButton *pause = m_smartUi->button("btnJobPause"))
-        pause->setEnabled(connected && (m_senderState == SenderTransferring || m_senderState == SenderStopping));
+        pause->setEnabled(connected && !ui->cmdHold->isChecked() &&
+                          (m_senderState == SenderTransferring || m_senderState == SenderStopping));
     if (QPushButton *zeroXY = m_smartUi->button("btnZeroXY"))
         zeroXY->setEnabled(connected && m_senderState == SenderStopped);
     if (QPushButton *zeroZ = m_smartUi->button("btnZeroZ"))

@@ -795,7 +795,7 @@ void frmMain::updateSmartUi()
     if (QPushButton *probeStart = m_smartUi->button("btnProbeStart"))
         probeStart->setEnabled(machineIdle && m_senderState == SenderStopped &&
                                !m_sdRun && !m_smartProbeTouchOffPending && lineCount > 0);
-    const bool canEditProbe = m_senderState == SenderStopped && !m_sdRun;
+    const bool canEditProbe = m_senderState == SenderStopped && !m_sdRun && !m_smartProbeTouchOffPending;
     const QStringList probeFields = {
         "btnProbePlate", "btnProbeSizeX", "btnProbeSizeY", "btnProbePointsX",
         "btnProbePointsY", "btnProbeZTop", "btnProbeZBottom", "btnProbeFeed"

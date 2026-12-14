@@ -6600,7 +6600,7 @@ void frmMain::completeTransfer()
         m_smartUi->setJobProgress(0, tr("Estimated --"));
     } else {
         QMessageBox::information(this, qApp->applicationDisplayName(),
-            tr("Job done.\\nTime elapsed: %1").arg(ui->glwVisualizer->spendTime().toString("hh:mm:ss")));
+            tr("Job done.\nTime elapsed: %1").arg(ui->glwVisualizer->spendTime().toString("hh:mm:ss")));
     }
 
     m_timerStateQuery.setInterval(m_settings->queryStateTime());

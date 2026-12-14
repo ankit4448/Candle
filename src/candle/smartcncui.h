@@ -25,6 +25,9 @@ public:
     QToolButton *navButton(const QString &objectName) const;
     QComboBox *combo(const QString &objectName) const;
     QDoubleSpinBox *spinBox(const QString &objectName) const;
+    double numericValue(const QString &objectName) const;
+    void setNumericValue(const QString &objectName, double value);
+    void setDetectedZ(const QString &text);
     QListWidget *recentFilesList() const;
 
     void showPage(int page);

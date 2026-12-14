@@ -1969,8 +1969,11 @@ void frmMain::onConnectionDataReceived(QString data)
                     false);
         }
         updateSmartUi();
-    } else if (m_smartProbeTouchOffPending && dataIsReset(data)) {
+    } else if ((m_smartProbeTouchOffPending || m_smartProbeOffsetPending) &&
+               dataIsReset(data)) {
         m_smartProbeTouchOffPending = false;
+        m_smartProbeOffsetPending = false;
+        m_smartProbeOffsetCompletionCommand.clear();
         if (m_smartUi)
             m_smartUi->setDetectedZ(tr("probe interrupted"));
         if (m_smartToolChangeReady) {

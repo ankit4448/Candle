@@ -792,16 +792,19 @@ void frmMain::updateSmartUi()
         softStop->setEnabled(connected);
     if (QPushButton *probeStart = m_smartUi->button("btnProbeStart"))
         probeStart->setEnabled(machineIdle && m_senderState == SenderStopped &&
-                               !m_sdRun && lineCount > 0);
-    const bool canEditProbe = m_senderState == SenderStopped && !m_sdRun;
-    const bool useLoadedBounds = m_smartUi->findChild<QCheckBox *>("chkUseLoadedGcode") &&
-        m_smartUi->findChild<QCheckBox *>("chkUseLoadedGcode")->isChecked();
-    if (QCheckBox *useLoaded = m_smartUi->findChild<QCheckBox *>("chkUseLoadedGcode"))
-        useLoaded->setEnabled(canEditProbe && lineCount > 0);
-    if (QDoubleSpinBox *sizeX = m_smartUi->spinBox("spinSizeX"))
-        sizeX->setEnabled(canEditProbe && lineCount > 0 && !useLoadedBounds);
-    if (QDoubleSpinBox *sizeY = m_smartUi->spinBox("spinSizeY"))
-        sizeY->setEnabled(canEditProbe && lineCount > 0 && !useLoadedBounds);
+                               !m_sdRun && !m_heightMapMode && lineCount > 0);
+    const bool canEditProbe = m_senderState == SenderStopped && !m_sdRun && !m_heightMapMode;
+    const QStringList probeFields = {
+        "btnProbePlate", "btnProbeSizeX", "btnProbeSizeY", "btnProbePointsX",
+        "btnProbePointsY", "btnProbeZTop", "btnProbeZBottom", "btnProbeFeed"
+    };
+    for (const QString &name : probeFields) {
+        if (QPushButton *field = m_smartUi->button(name))
+            field->setEnabled(canEditProbe);
+    }
+    if (QPushButton *probeZ = m_smartUi->button("btnProbeZ"))
+        probeZ->setEnabled(machineIdle && m_senderState == SenderStopped &&
+                           !m_sdRun && !m_heightMapMode && !m_smartProbeTouchOffPending);
     if (QPushButton *probeCancel = m_smartUi->button("btnProbeCancel"))
         probeCancel->setEnabled(m_heightMapMode && m_senderState != SenderStopped &&
                                 m_senderState != SenderStopping);
@@ -809,7 +812,8 @@ void frmMain::updateSmartUi()
         probeApply->setEnabled(m_heightMapMode && m_senderState == SenderStopped &&
                                !m_sdRun && totalPoints > 0 && probed == totalPoints);
     if (QPushButton *probeClear = m_smartUi->button("btnProbeClear"))
-        probeClear->setEnabled(m_senderState == SenderStopped && !m_sdRun);
+        probeClear->setEnabled(m_senderState == SenderStopped && !m_sdRun &&
+                               !m_smartProbeTouchOffPending);
     if (QPushButton *pause = m_smartUi->button("btnJobPause"))
         pause->setEnabled(connected && !ui->cmdHold->isChecked() &&
                           (m_senderState == SenderTransferring || m_senderState == SenderStopping));

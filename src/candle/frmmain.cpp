@@ -2542,7 +2542,7 @@ void frmMain::onConnectionDataReceived(QString data)
                                         m_smartToolChangeHasJob,
                                         tr("Probe contact found. Applying Z offset..."),
                                         false);
-                                sendCommands(offsetCommands.join("\\n"), -1);
+                                sendCommands(offsetCommands.join("\n"), -1);
                             } else {
                                 if (m_smartUi)
                                     m_smartUi->setDetectedZ(tr("probe failed"));

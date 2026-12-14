@@ -1,0 +1,391 @@
+#include "frmmain.h"
+#include "ui_frmmain.h"
+#include "smartcncui.h"
+
+#include <QComboBox>
+#include <QDoubleSpinBox>
+#include <QFileInfo>
+#include <QListWidget>
+#include <QMessageBox>
+#include <QProgressBar>
+#include <QPushButton>
+#include <QSettings>
+#include <QTableView>
+#include <QTimer>
+#include <QVBoxLayout>
+#include <QtMath>
+
+void frmMain::initSmartUi()
+{
+    if (m_smartUi) return;
+
+    m_smartUi = new SmartCncUi(this);
+    m_smartUi->setObjectName("smartCncUi");
+
+    // Preserve every legacy widget and its signal wiring. The original central
+    // panel is detached, not deleted, because the CNC engine still uses its controls.
+    QWidget *legacyCentral = ui->centralWidget;
+    legacyCentral->hide();
+    legacyCentral->setParent(this);
+    setCentralWidget(m_smartUi);
+    setMinimumSize(1024, 600);
+    resize(1024, 600);
+
+    // Reuse Candle's real OpenGL toolpath widget; never replace it with an SVG preview.
+    if (ui->glwVisualizer->parentWidget() &&
+        ui->glwVisualizer->parentWidget()->layout()) {
+        ui->glwVisualizer->parentWidget()->layout()->removeWidget(ui->glwVisualizer);
+    }
+    ui->glwVisualizer->setParent(m_smartUi->visualizerHost());
+    if (m_smartUi->visualizerHost()->layout())
+        m_smartUi->visualizerHost()->layout()->addWidget(ui->glwVisualizer);
+    ui->glwVisualizer->setUpdatesEnabled(true);
+
+    // Keep the actual editable height-map table and its existing model.
+    if (ui->tblHeightMap->parentWidget() &&
+        ui->tblHeightMap->parentWidget()->layout()) {
+        ui->tblHeightMap->parentWidget()->layout()->removeWidget(ui->tblHeightMap);
+    }
+    ui->tblHeightMap->setParent(m_smartUi->heightMapHost());
+    if (m_smartUi->heightMapHost()->layout())
+        m_smartUi->heightMapHost()->layout()->addWidget(ui->tblHeightMap);
+    ui->tblHeightMap->setVisible(true);
+
+    // Remove the legacy desktop panels from the customer-facing screen.
+    ui->menuBar->hide();
+    for (QToolBar *toolbar : findChildren<QToolBar *>())
+        toolbar->hide();
+    for (QDockWidget *dock : findChildren<QDockWidget *>())
+        dock->hide();
+    if (statusBar()) statusBar()->hide();
+
+    // Navigation
+    const QStringList navNames = {"files", "jog", "probe", "job", "setting"};
+    for (int i = 0; i < navNames.size(); ++i) {
+        QPushButton *tab = m_smartUi->button("nav" + navNames[i]);
+        if (tab)
+            connect(tab, &QPushButton::clicked, this, [this, i] {
+                m_smartUi->showPage(i);
+                ui->glwVisualizer->setUpdatesEnabled(true);
+                ui->glwVisualizer->update();
+            });
+    }
+
+    // File selection and loading use Candle's own loader and recent-file list.
+    connect(m_smartUi->button("btnOpenFile"), &QPushButton::clicked,
+            this, &frmMain::on_cmdFileOpen_clicked);
+    connect(m_smartUi->button("btnLoadRecent"), &QPushButton::clicked, this, [this] {
+        QListWidget *list = m_smartUi->recentFilesList();
+        if (!list || !list->currentItem()) return;
+        const QString path = list->currentItem()->data(Qt::UserRole).toString();
+        if (path.isEmpty() || !saveChanges(false)) return;
+        addRecentFile(path);
+        updateRecentFilesMenu();
+        loadFile(path);
+        m_smartUi->showPage(3);
+        updateSmartUi();
+    });
+
+    // Jog increments and feed are routed into Candle's existing jog controls.
+    QComboBox *stepXY = m_smartUi->combo("comboStepXY");
+    QComboBox *stepZ = m_smartUi->combo("comboStepZ");
+    QComboBox *jogFeed = m_smartUi->combo("comboJogFeed");
+    if (stepXY) {
+        connect(stepXY, &QComboBox::currentTextChanged, this, [this](const QString &value) {
+            ui->cboJogStep->setCurrentText(value);
+        });
+        ui->cboJogStep->setCurrentText(stepXY->currentText());
+    }
+    if (jogFeed) {
+        connect(jogFeed, &QComboBox::currentTextChanged, this, [this](const QString &value) {
+            ui->cboJogFeed->setCurrentText(value);
+        });
+        ui->cboJogFeed->setCurrentText(jogFeed->currentText());
+    }
+
+    auto bindJog = [this](const char *buttonName,
+                          void (frmMain::*pressed)(), void (frmMain::*released)()) {
+        QPushButton *button = m_smartUi->button(buttonName);
+        if (!button) return;
+        connect(button, &QPushButton::pressed, this, [this, pressed] {
+            (this->*pressed)();
+        });
+        connect(button, &QPushButton::released, this, [this, released] {
+            (this->*released)();
+        });
+    };
+    bindJog("btnJogYPlus", &frmMain::on_cmdYPlus_pressed, &frmMain::on_cmdYPlus_released);
+    bindJog("btnJogYMinus", &frmMain::on_cmdYMinus_pressed, &frmMain::on_cmdYMinus_released);
+    bindJog("btnJogXPlus", &frmMain::on_cmdXPlus_pressed, &frmMain::on_cmdXPlus_released);
+    bindJog("btnJogXMinus", &frmMain::on_cmdXMinus_pressed, &frmMain::on_cmdXMinus_released);
+
+    // Diagonal keys combine the two existing GRBL jog vectors.
+    auto bindDiagonal = [this](const char *name,
+                               void (frmMain::*firstPressed)(), void (frmMain::*firstReleased)(),
+                               void (frmMain::*secondPressed)(), void (frmMain::*secondReleased)()) {
+        QPushButton *button = m_smartUi->button(name);
+        if (!button) return;
+        connect(button, &QPushButton::pressed, this, [this, firstPressed, secondPressed] {
+            (this->*firstPressed)();
+            (this->*secondPressed)();
+        });
+        connect(button, &QPushButton::released, this, [this, firstReleased, secondReleased] {
+            (this->*firstReleased)();
+            (this->*secondReleased)();
+        });
+    };
+    bindDiagonal("btnJogNW", &frmMain::on_cmdYPlus_pressed, &frmMain::on_cmdYPlus_released,
+                 &frmMain::on_cmdXMinus_pressed, &frmMain::on_cmdXMinus_released);
+    bindDiagonal("btnJogNE", &frmMain::on_cmdYPlus_pressed, &frmMain::on_cmdYPlus_released,
+                 &frmMain::on_cmdXPlus_pressed, &frmMain::on_cmdXPlus_released);
+    bindDiagonal("btnJogSW", &frmMain::on_cmdYMinus_pressed, &frmMain::on_cmdYMinus_released,
+                 &frmMain::on_cmdXMinus_pressed, &frmMain::on_cmdXMinus_released);
+    bindDiagonal("btnJogSE", &frmMain::on_cmdYMinus_pressed, &frmMain::on_cmdYMinus_released,
+                 &frmMain::on_cmdXPlus_pressed, &frmMain::on_cmdXPlus_released);
+
+    auto bindZJog = [this, stepXY, stepZ](const char *name, bool positive) {
+        QPushButton *button = m_smartUi->button(name);
+        if (!button || !stepXY || !stepZ) return;
+        connect(button, &QPushButton::pressed, this, [this, stepZ, positive] {
+            ui->cboJogStep->setCurrentText(stepZ->currentText());
+            if (positive) on_cmdZPlus_pressed(); else on_cmdZMinus_pressed();
+        });
+        connect(button, &QPushButton::released, this, [this, stepXY, positive] {
+            if (positive) on_cmdZPlus_released(); else on_cmdZMinus_released();
+            ui->cboJogStep->setCurrentText(stepXY->currentText());
+        });
+    };
+    bindZJog("btnJogZPlus", true);
+    bindZJog("btnJogZMinus", false);
+
+    connect(m_smartUi->button("btnJogStop"), &QPushButton::clicked,
+            this, &frmMain::on_cmdStop_clicked);
+
+    // Machine actions reuse the same slots as Candle's original toolbar.
+    connect(m_smartUi->button("btnHome"), &QPushButton::clicked,
+            this, &frmMain::on_cmdHome_clicked);
+    connect(m_smartUi->button("btnUnlock"), &QPushButton::clicked,
+            this, &frmMain::on_cmdUnlock_clicked);
+    connect(m_smartUi->button("btnReset"), &QPushButton::clicked,
+            this, &frmMain::on_cmdReset_clicked);
+    connect(m_smartUi->button("btnSpindle"), &QPushButton::clicked,
+            this, [this] { ui->cmdSpindle->click(); });
+    connect(m_smartUi->button("btnZeroXY"), &QPushButton::clicked, this, [this] {
+        const QString units = m_settings->units() ? "G20" : "G21";
+        sendCommand(units + "G92X0Y0", -1, m_settings->showUICommands());
+    });
+    connect(m_smartUi->button("btnZeroZ"), &QPushButton::clicked, this, [this] {
+        const QString units = m_settings->units() ? "G20" : "G21";
+        sendCommand(units + "G92Z0", -1, m_settings->showUICommands());
+    });
+    connect(m_smartUi->button("btnGoXYZero"), &QPushButton::clicked, this, [this] {
+        const QString units = m_settings->units() ? "G20" : "G21";
+        sendCommand(units + "G90G0X0Y0", -1, m_settings->showUICommands());
+    });
+
+    // A software hold is not a substitute for a physical emergency-stop circuit.
+    connect(m_smartUi->button("btnEmergencyStop"), &QPushButton::clicked, this, [this] {
+        if (m_currentConnection && m_currentConnection->isConnected()) {
+            m_currentConnection->send("!");
+            ui->cmdHold->setChecked(true);
+        }
+    });
+    connect(m_smartUi->button("btnPower"), &QPushButton::clicked,
+            this, &QWidget::close);
+
+    // Probe controls configure Candle's own height-map model and generated probe program.
+    auto spin = [this](const char *name) {
+        return m_smartUi->findChild<QDoubleSpinBox *>(name);
+    };
+    connect(m_smartUi->button("btnProbeStart"), &QPushButton::clicked, this, [this, spin] {
+        if (!m_currentConnection || !m_currentConnection->isConnected()) {
+            QMessageBox::warning(this, tr("Probe"), tr("Connect to the GRBL controller first."));
+            return;
+        }
+        if (m_senderState != SenderStopped) {
+            QMessageBox::warning(this, tr("Probe"), tr("Stop the current operation before probing."));
+            return;
+        }
+
+        if (!m_heightMapMode)
+            ui->cmdHeightMapMode->setChecked(true);
+
+        m_settingsLoading = true;
+        ui->txtHeightMapBorderX->setValue(ui->txtWPosX->value());
+        ui->txtHeightMapBorderY->setValue(ui->txtWPosY->value());
+        ui->txtHeightMapBorderWidth->setValue(spin("spinSizeX")->value());
+        ui->txtHeightMapBorderHeight->setValue(spin("spinSizeY")->value());
+        ui->txtHeightMapOriginX->setValue(ui->txtWPosX->value());
+        ui->txtHeightMapOriginY->setValue(ui->txtWPosY->value());
+        ui->txtHeightMapGridX->setValue(spin("spinPointsX")->value());
+        ui->txtHeightMapGridY->setValue(spin("spinPointsY")->value());
+        ui->txtHeightMapGridZTop->setValue(spin("spinZTop")->value());
+        ui->txtHeightMapGridZBottom->setValue(spin("spinZBottom")->value());
+        ui->txtHeightMapProbeFeed->setValue(spin("spinProbeFeed")->value());
+        m_settingsLoading = false;
+
+        newHeightmap();
+        if (m_currentModel != &m_probeModel) {
+            QMessageBox::warning(this, tr("Probe"), tr("Candle could not enter height-map mode."));
+            return;
+        }
+        on_cmdFileSend_clicked();
+        m_smartUi->showPage(2);
+        updateSmartUi();
+    });
+
+    connect(m_smartUi->button("btnProbeCancel"), &QPushButton::clicked, this, [this] {
+        if (m_heightMapMode && m_senderState != SenderStopped)
+            on_cmdFileAbort_clicked();
+        else if (m_heightMapMode)
+            on_cmdFileReset_clicked();
+    });
+    connect(m_smartUi->button("btnProbeApply"), &QPushButton::clicked, this, [this] {
+        if (!m_heightMapMode || m_senderState != SenderStopped) {
+            QMessageBox::information(this, tr("Height map"),
+                tr("Finish the probing cycle before applying the height map."));
+            return;
+        }
+        ui->cmdHeightMapMode->setChecked(false);
+        if (!ui->chkHeightMapUse->isChecked() && ui->chkHeightMapUse->isEnabled())
+            ui->chkHeightMapUse->click();
+        m_smartUi->showPage(3);
+    });
+    connect(m_smartUi->button("btnProbeClear"), &QPushButton::clicked, this, [this] {
+        if (!m_heightMapMode) ui->cmdHeightMapMode->setChecked(true);
+        on_cmdFileReset_clicked();
+        updateSmartUi();
+    });
+
+    // Single-point touch-off is deliberately disabled until the probe-success
+    // response and plate-thickness offset sequence is implemented and tested.
+    if (QPushButton *probeZ = m_smartUi->button("btnProbeZ")) {
+        probeZ->setEnabled(false);
+        probeZ->setToolTip(tr("Single-point touch-off will be enabled after its probe-result and offset sequence is validated."));
+    }
+
+    // Job controls route through Candle's existing sender state machine.
+    connect(m_smartUi->button("btnJobStart"), &QPushButton::clicked, this, [this] {
+        if (m_heightMapMode) {
+            QMessageBox::information(this, tr("Job"),
+                tr("The controller is in height-map mode. Finish probing and apply the map first."));
+            return;
+        }
+        if (m_programModel.rowCount() <= 1) {
+            QMessageBox::information(this, tr("Job"), tr("Load a G-code file first."));
+            m_smartUi->showPage(0);
+            return;
+        }
+        on_cmdFileSend_clicked();
+    });
+    connect(m_smartUi->button("btnJobPause"), &QPushButton::clicked, this, [this] {
+        if (ui->cmdFilePause->isEnabled()) ui->cmdFilePause->click();
+    });
+    connect(m_smartUi->button("btnJobResume"), &QPushButton::clicked, this, [this] {
+        if (ui->cmdFilePause->isEnabled()) ui->cmdFilePause->click();
+    });
+    connect(m_smartUi->button("btnJobAbort"), &QPushButton::clicked,
+            this, &frmMain::on_cmdFileAbort_clicked);
+
+    // Existing machine/serial settings remain available through Candle's settings dialog.
+    connect(m_smartUi->button("btnConnectionSettings"), &QPushButton::clicked,
+            this, &frmMain::on_actServiceSettings_triggered);
+
+    connect(m_smartUi->button("btnThemeLight"), &QPushButton::clicked, this, [this] {
+        m_smartUi->applyTheme(false);
+        QSettings settings;
+        settings.beginGroup("General");
+        settings.setValue("smartThemeDark", false);
+    });
+    connect(m_smartUi->button("btnThemeDark"), &QPushButton::clicked, this, [this] {
+        m_smartUi->applyTheme(true);
+        QSettings settings;
+        settings.beginGroup("General");
+        settings.setValue("smartThemeDark", true);
+    });
+
+    QSettings settings;
+    settings.beginGroup("General");
+    m_smartUi->applyTheme(settings.value("smartThemeDark", false).toBool());
+
+    // Poll only the presentation layer; Candle remains the source of truth for machine state.
+    QTimer *refresh = new QTimer(this);
+    refresh->setInterval(250);
+    connect(refresh, &QTimer::timeout, this, &frmMain::updateSmartUi);
+    refresh->start();
+
+    updateSmartUi();
+}
+
+void frmMain::updateSmartUi()
+{
+    if (!m_smartUi) return;
+
+    const bool connected = m_currentConnection && m_currentConnection->isConnected();
+    QString state = connected ? ui->txtStatus->text() : tr("Not connected");
+    if (state.trimmed().isEmpty())
+        state = m_deviceStatuses.value(m_deviceState, tr("Unknown"));
+
+    QString hint = connected ? tr("GRBL controller connected") : tr("Connect in Settings");
+    if (m_senderState == SenderTransferring || m_senderState == SenderStopping)
+        hint = tr("G-code job running");
+    else if (m_senderState == SenderPausing || m_senderState == SenderPaused)
+        hint = tr("Job paused");
+    else if (m_heightMapMode && m_senderState != SenderStopped)
+        hint = tr("Height-map probing");
+
+    m_smartUi->setStatus(state, hint, connected);
+    m_smartUi->setCoordinates(ui->txtWPosX->value(), ui->txtWPosY->value(), ui->txtWPosZ->value(),
+                              ui->txtMPosX->value(), ui->txtMPosY->value(), ui->txtMPosZ->value());
+
+    const int lineCount = qMax(0, m_programModel.rowCount() - 1);
+    m_smartUi->setLoadedFile(m_programFileName, lineCount);
+    m_smartUi->setRecentFiles(m_recentFiles);
+    m_smartUi->setSpindleActive(ui->cmdSpindle->isChecked());
+
+    int percent = 0;
+    if (m_currentModel && m_currentModel->rowCount() > 1) {
+        const int total = m_currentModel->rowCount() - 1;
+        percent = qBound(0, (m_fileProcessedCommandIndex * 100) / qMax(1, total), 100);
+    }
+    const QString elapsed = ui->glwVisualizer->spendTime().toString("hh:mm:ss");
+    m_smartUi->setJobProgress(percent, elapsed.isEmpty() ? tr("Ready") : elapsed);
+
+    int probed = 0;
+    const int totalPoints = m_heightMapModel.rowCount() * m_heightMapModel.columnCount();
+    for (int row = 0; row < m_heightMapModel.rowCount(); ++row) {
+        for (int col = 0; col < m_heightMapModel.columnCount(); ++col) {
+            const QVariant value = m_heightMapModel.data(m_heightMapModel.index(row, col), Qt::UserRole);
+            if (value.isValid() && !qIsNaN(value.toDouble())) ++probed;
+        }
+    }
+    const int probePercent = totalPoints > 0 ? (probed * 100) / totalPoints : 0;
+    m_smartUi->setHeightMapSummary(
+        totalPoints > 0 ? QString("%1 / %2 points").arg(probed).arg(totalPoints) : tr("Not probed"),
+        probePercent);
+
+    if (QPushButton *pause = m_smartUi->button("btnJobPause"))
+        pause->setText((m_senderState == SenderPausing || m_senderState == SenderPaused)
+                       ? tr("PAUSING") : tr("PAUSE"));
+    if (QPushButton *resume = m_smartUi->button("btnJobResume"))
+        resume->setEnabled(m_senderState == SenderPausing || m_senderState == SenderPaused ||
+                           m_senderState == SenderChangingTool);
+    if (QPushButton *start = m_smartUi->button("btnJobStart"))
+        start->setEnabled(connected && m_senderState == SenderStopped && lineCount > 0 && !m_heightMapMode);
+    if (QPushButton *abort = m_smartUi->button("btnJobAbort"))
+        abort->setEnabled(m_senderState != SenderStopped && m_senderState != SenderStopping);
+    if (QPushButton *home = m_smartUi->button("btnHome"))
+        home->setEnabled(connected && m_senderState == SenderStopped);
+    if (QPushButton *unlock = m_smartUi->button("btnUnlock"))
+        unlock->setEnabled(connected && m_senderState == SenderStopped);
+    if (QPushButton *reset = m_smartUi->button("btnReset"))
+        reset->setEnabled(connected);
+    if (QPushButton *spindle = m_smartUi->button("btnSpindle"))
+        spindle->setEnabled(connected && m_senderState == SenderStopped);
+    if (QPushButton *zeroXY = m_smartUi->button("btnZeroXY"))
+        zeroXY->setEnabled(connected && m_senderState == SenderStopped);
+    if (QPushButton *zeroZ = m_smartUi->button("btnZeroZ"))
+        zeroZ->setEnabled(connected && m_senderState == SenderStopped);
+    if (QPushButton *goZero = m_smartUi->button("btnGoXYZero"))
+        goZero->setEnabled(connected && m_senderState == SenderStopped);
+}

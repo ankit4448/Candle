@@ -1,0 +1,55 @@
+#ifndef SMARTCNCUI_H
+#define SMARTCNCUI_H
+
+#include <QWidget>
+#include <QStringList>
+
+class QComboBox;
+class QLabel;
+class QListWidget;
+class QProgressBar;
+class QPushButton;
+class QStackedWidget;
+
+class SmartCncUi : public QWidget
+{
+public:
+    explicit SmartCncUi(QWidget *parent = nullptr);
+
+    QWidget *visualizerHost() const;
+    QWidget *heightMapHost() const;
+    QPushButton *button(const QString &objectName) const;
+    QComboBox *combo(const QString &objectName) const;
+    QListWidget *recentFilesList() const;
+
+    void showPage(int page);
+    void setStatus(const QString &status, const QString &hint, bool connected);
+    void setCoordinates(double wx, double wy, double wz,
+                        double mx, double my, double mz);
+    void setLoadedFile(const QString &fileName, int lineCount);
+    void setJobProgress(int percent, const QString &timeText);
+    void setRecentFiles(const QStringList &paths);
+    void setSpindleActive(bool active);
+    void setHeightMapSummary(const QString &summary, int percent);
+    void applyTheme(bool dark);
+
+private:
+    QWidget *m_visualizerHost;
+    QWidget *m_heightMapHost;
+    QStackedWidget *m_pages;
+    bool m_dark;
+
+    QLabel *makeValueLabel(const QString &name, const QString &value, QWidget *parent);
+    QPushButton *makeButton(const QString &text, const QString &name,
+                            QWidget *parent, const QString &kind = QString());
+    QWidget *makeCard(QWidget *parent);
+    void buildHeader(QVBoxLayout *root);
+    void buildNavigationAndPages(QVBoxLayout *root);
+    QWidget *buildFilesPage();
+    QWidget *buildJogPage();
+    QWidget *buildProbePage();
+    QWidget *buildJobPage();
+    QWidget *buildSettingsPage();
+};
+
+#endif

@@ -20,7 +20,6 @@ public:
     explicit SmartCncUi(QWidget *parent = nullptr);
 
     QWidget *visualizerHost() const;
-    QWidget *jogVisualizerHost() const;
     QWidget *heightMapHost() const;
     QPushButton *button(const QString &objectName) const;
     QToolButton *navButton(const QString &objectName) const;
@@ -29,6 +28,9 @@ public:
     QListWidget *recentFilesList() const;
 
     void showPage(int page);
+    void setJogSteps(double xy, double z);
+    double jogStepXY() const;
+    double jogStepZ() const;
     bool visualizerPageActive() const;
     void setStatus(const QString &status, const QString &hint, bool connected);
     void setCoordinates(double wx, double wy, double wz,
@@ -42,10 +44,11 @@ public:
 
 private:
     QWidget *m_visualizerHost;
-    QWidget *m_jogVisualizerHost;
     QWidget *m_heightMapHost;
     QStackedWidget *m_pages;
     bool m_dark;
+    double m_jogStepXY;
+    double m_jogStepZ;
     QString m_lastStatusStyle;
 
     QLabel *makeValueLabel(const QString &name, const QString &value, QWidget *parent);

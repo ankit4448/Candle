@@ -2,6 +2,7 @@
 #include "ui_frmmain.h"
 #include "smartcncui.h"
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QFileDialog>
@@ -249,7 +250,17 @@ void frmMain::initSmartUi()
     auto spin = [this](const char *name) {
         return m_smartUi->findChild<QDoubleSpinBox *>(name);
     };
-    connect(m_smartUi->button("btnProbeStart"), &QPushButton::clicked, this, [this, spin] {
+    QCheckBox *useLoadedGcode = m_smartUi->findChild<QCheckBox *>("chkUseLoadedGcode");
+    if (useLoadedGcode) {
+        connect(useLoadedGcode, &QCheckBox::toggled, this, [this](bool useLoaded) {
+            if (QDoubleSpinBox *sizeX = m_smartUi->spinBox("spinSizeX"))
+                sizeX->setEnabled(!useLoaded && m_senderState == SenderStopped && !m_sdRun);
+            if (QDoubleSpinBox *sizeY = m_smartUi->spinBox("spinSizeY"))
+                sizeY->setEnabled(!useLoaded && m_senderState == SenderStopped && !m_sdRun);
+        });
+    }
+
+    connect(m_smartUi->button("btnProbeStart"), &QPushButton::clicked, this, [this, spin, useLoadedGcode] {
         if (!m_currentConnection || !m_currentConnection->isConnected()) {
             QMessageBox::warning(this, tr("Probe"), tr("Connect to the GRBL controller first."));
             return;
@@ -260,15 +271,43 @@ void frmMain::initSmartUi()
             return;
         }
 
-        const double sizeX = spin("spinSizeX")->value();
-        const double sizeY = spin("spinSizeY")->value();
+        if (m_programModel.rowCount() <= 1) {
+            QMessageBox::warning(this, tr("Probe"),
+                tr("Load the G-code program before creating its height map. Loading a new program resets previous probe data."));
+            showSmartPage(0);
+            return;
+        }
+
+        double originX = toMetric(ui->txtWPosX->value());
+        double originY = toMetric(ui->txtWPosY->value());
+        double sizeX = spin("spinSizeX")->value();
+        double sizeY = spin("spinSizeY")->value();
+        const bool useLoadedBounds = useLoadedGcode && useLoadedGcode->isChecked();
+
+        if (useLoadedBounds) {
+            const QVector3D lower = m_codeDrawer->getViewLowerBounds();
+            const QVector3D ranges = m_codeDrawer->getViewRanges();
+            if (!qIsFinite(lower.x()) || !qIsFinite(lower.y()) ||
+                !qIsFinite(ranges.x()) || !qIsFinite(ranges.y()) ||
+                ranges.x() <= 0.0 || ranges.y() <= 0.0) {
+                QMessageBox::warning(this, tr("Probe"),
+                    tr("The loaded G-code does not contain a valid XY toolpath area."));
+                return;
+            }
+            originX = lower.x();
+            originY = lower.y();
+            sizeX = ranges.x();
+            sizeY = ranges.y();
+        }
+
         const double zTop = spin("spinZTop")->value();
         const double zBottom = spin("spinZBottom")->value();
         const double probeFeed = spin("spinProbeFeed")->value();
         const int pointsX = spin("spinPointsX")->value();
         const int pointsY = spin("spinPointsY")->value();
 
-        if (sizeX <= 0.0 || sizeY <= 0.0 || probeFeed <= 0.0 ||
+        if (!qIsFinite(sizeX) || !qIsFinite(sizeY) ||
+            sizeX <= 0.0 || sizeY <= 0.0 || probeFeed <= 0.0 ||
             pointsX < 2 || pointsY < 2) {
             QMessageBox::warning(this, tr("Probe"), tr("Check the PCB size, grid points and probe feed."));
             return;
@@ -279,12 +318,16 @@ void frmMain::initSmartUi()
             return;
         }
 
+        const QString areaText = useLoadedBounds
+            ? tr("loaded G-code bounds")
+            : tr("manual PCB size");
         const QString confirmText = tr(
-            "Start PCB height-map probing (%1 x %2 points) over %3 x %4 mm? "
-            "Z travel: %5 to %6 mm at %7 mm/min. Make sure the probe clip is connected "
-            "and the board is secured.")
-            .arg(pointsX).arg(pointsY)
+            "Start PCB height-map probing (%1 x %2 points) using %3, area %4 x %5 mm "
+            "from XY (%6, %7)? Z travel: %8 to %9 mm at %10 mm/min. "
+            "Make sure the probe clip is connected and the board is secured.")
+            .arg(pointsX).arg(pointsY).arg(areaText)
             .arg(sizeX, 0, 'f', 2).arg(sizeY, 0, 'f', 2)
+            .arg(originX, 0, 'f', 2).arg(originY, 0, 'f', 2)
             .arg(zTop, 0, 'f', 2).arg(zBottom, 0, 'f', 2)
             .arg(probeFeed, 0, 'f', 0);
         if (QMessageBox::question(this, tr("Confirm probing"), confirmText,
@@ -303,12 +346,12 @@ void frmMain::initSmartUi()
             ui->cmdHeightMapMode->setChecked(true);
 
         m_settingsLoading = true;
-        ui->txtHeightMapBorderX->setValue(toMetric(ui->txtWPosX->value()));
-        ui->txtHeightMapBorderY->setValue(toMetric(ui->txtWPosY->value()));
+        ui->txtHeightMapBorderX->setValue(originX);
+        ui->txtHeightMapBorderY->setValue(originY);
         ui->txtHeightMapBorderWidth->setValue(sizeX);
         ui->txtHeightMapBorderHeight->setValue(sizeY);
-        ui->txtHeightMapOriginX->setValue(toMetric(ui->txtWPosX->value()));
-        ui->txtHeightMapOriginY->setValue(toMetric(ui->txtWPosY->value()));
+        ui->txtHeightMapOriginX->setValue(originX);
+        ui->txtHeightMapOriginY->setValue(originY);
         ui->txtHeightMapGridX->setValue(pointsX);
         ui->txtHeightMapGridY->setValue(pointsY);
         ui->txtHeightMapGridZTop->setValue(zTop);
@@ -594,7 +637,17 @@ void frmMain::updateSmartUi()
     if (QPushButton *softStop = m_smartUi->button("btnEmergencyStop"))
         softStop->setEnabled(connected);
     if (QPushButton *probeStart = m_smartUi->button("btnProbeStart"))
-        probeStart->setEnabled(machineIdle && m_senderState == SenderStopped && !m_sdRun);
+        probeStart->setEnabled(machineIdle && m_senderState == SenderStopped &&
+                               !m_sdRun && lineCount > 0);
+    const bool canEditProbe = m_senderState == SenderStopped && !m_sdRun;
+    const bool useLoadedBounds = m_smartUi->findChild<QCheckBox *>("chkUseLoadedGcode") &&
+        m_smartUi->findChild<QCheckBox *>("chkUseLoadedGcode")->isChecked();
+    if (QCheckBox *useLoaded = m_smartUi->findChild<QCheckBox *>("chkUseLoadedGcode"))
+        useLoaded->setEnabled(canEditProbe && lineCount > 0);
+    if (QDoubleSpinBox *sizeX = m_smartUi->spinBox("spinSizeX"))
+        sizeX->setEnabled(canEditProbe && lineCount > 0 && !useLoadedBounds);
+    if (QDoubleSpinBox *sizeY = m_smartUi->spinBox("spinSizeY"))
+        sizeY->setEnabled(canEditProbe && lineCount > 0 && !useLoadedBounds);
     if (QPushButton *probeCancel = m_smartUi->button("btnProbeCancel"))
         probeCancel->setEnabled(m_heightMapMode && m_senderState != SenderStopped &&
                                 m_senderState != SenderStopping);

@@ -22,12 +22,17 @@ void frmMain::initSmartUi()
     m_smartUi = new SmartCncUi(this);
     m_smartUi->setObjectName("smartCncUi");
 
-    // Preserve every legacy widget and its signal wiring. The original central
-    // panel is detached, not deleted, because the CNC engine still uses its controls.
+    // Preserve every legacy widget and its signal wiring. Hide and remove the
+    // old layout items, but keep the widgets alive for Candle's machine engine.
     QWidget *legacyCentral = ui->centralWidget;
-    legacyCentral->hide();
-    legacyCentral->setParent(this);
-    setCentralWidget(m_smartUi);
+    for (QWidget *legacyWidget : legacyCentral->findChildren<QWidget *>())
+        legacyWidget->hide();
+    QLayout *legacyLayout = legacyCentral->layout();
+    if (legacyLayout) {
+        while (QLayoutItem *item = legacyLayout->takeAt(0))
+            delete item;
+        legacyLayout->addWidget(m_smartUi);
+    }
     setMinimumSize(1024, 600);
     resize(1024, 600);
 
@@ -58,6 +63,7 @@ void frmMain::initSmartUi()
     for (QDockWidget *dock : findChildren<QDockWidget *>())
         dock->hide();
     if (statusBar()) statusBar()->hide();
+    ui->glwVisualizer->setUpdatesEnabled(true);
 
     // Navigation
     const QStringList navNames = {"files", "jog", "probe", "job", "setting"};

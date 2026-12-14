@@ -6,6 +6,7 @@
 
 class QVBoxLayout;
 class QComboBox;
+class QDoubleSpinBox;
 class QLabel;
 class QListWidget;
 class QProgressBar;
@@ -19,10 +20,12 @@ public:
     explicit SmartCncUi(QWidget *parent = nullptr);
 
     QWidget *visualizerHost() const;
+    QWidget *jogVisualizerHost() const;
     QWidget *heightMapHost() const;
     QPushButton *button(const QString &objectName) const;
     QToolButton *navButton(const QString &objectName) const;
     QComboBox *combo(const QString &objectName) const;
+    QDoubleSpinBox *spinBox(const QString &objectName) const;
     QListWidget *recentFilesList() const;
 
     void showPage(int page);
@@ -38,6 +41,7 @@ public:
 
 private:
     QWidget *m_visualizerHost;
+    QWidget *m_jogVisualizerHost;
     QWidget *m_heightMapHost;
     QStackedWidget *m_pages;
     bool m_dark;

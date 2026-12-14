@@ -475,6 +475,7 @@ private:
     void initVariables();
     void initUi();
     void initSmartUi();
+    void showSmartPage(int page);
     void updateSmartUi();
     void initDrawers();
     void initProgramTable();

@@ -752,16 +752,24 @@ void frmMain::updateSmartUi()
     m_smartUi->setJobProgress(percent, elapsed.isEmpty() ? tr("Ready") : elapsed);
 
     int probed = 0;
-    const int totalPoints = m_heightMapModel.rowCount() * m_heightMapModel.columnCount();
+    const int modelTotalPoints = m_heightMapModel.rowCount() * m_heightMapModel.columnCount();
     for (int row = 0; row < m_heightMapModel.rowCount(); ++row) {
         for (int col = 0; col < m_heightMapModel.columnCount(); ++col) {
             const QVariant value = m_heightMapModel.data(m_heightMapModel.index(row, col), Qt::UserRole);
             if (value.isValid() && !qIsNaN(value.toDouble())) ++probed;
         }
     }
+    int totalPoints = modelTotalPoints;
+    if (totalPoints <= 0) {
+        const double pointsX = m_smartUi->numericValue("btnProbePointsX");
+        const double pointsY = m_smartUi->numericValue("btnProbePointsY");
+        const int countX = qIsFinite(pointsX) ? qBound(2, qRound(pointsX), 10) : 10;
+        const int countY = qIsFinite(pointsY) ? qBound(2, qRound(pointsY), 8) : 8;
+        totalPoints = countX * countY;
+    }
     const int probePercent = totalPoints > 0 ? (probed * 100) / totalPoints : 0;
     m_smartUi->setHeightMapSummary(
-        totalPoints > 0 ? QString("%1 / %2 points").arg(probed).arg(totalPoints) : tr("Not probed"),
+        QString("%1 of %2 points").arg(probed).arg(totalPoints),
         probePercent);
 
     if (QPushButton *pause = m_smartUi->button("btnJobPause")) {

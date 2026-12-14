@@ -334,6 +334,8 @@ private:
     // Ui
     Ui::frmMain *ui;
     SmartCncUi *m_smartUi;
+    bool m_smartProbeTouchOffPending;
+    double m_smartProbePlateThickness;
 
     QMap<DeviceState, QString> m_deviceStatuses;
     QMap<DeviceState, QString> m_statusCaptions;

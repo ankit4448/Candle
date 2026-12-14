@@ -1083,7 +1083,8 @@ void frmMain::updateSmartUi()
         probePercent);
 
     const bool motionBusy = m_smartMotionSequence != SmartMotionNone ||
-        m_smartToolChangePending || m_smartToolChangeReady || m_smartProbeTouchOffPending;
+        m_smartToolChangePending || m_smartToolChangeReady ||
+        m_smartProbeTouchOffPending || m_smartProbeOffsetPending;
     if (QPushButton *pause = m_smartUi->button("btnJobPause")) {
         pause->setText(ui->cmdHold->isChecked() || m_senderState == SenderPaused ? tr("PAUSED") :
                        m_senderState == SenderPausing ? tr("PAUSING") : tr("PAUSE"));
@@ -1157,8 +1158,9 @@ void frmMain::updateSmartUi()
         softStop->setEnabled(connected);
     if (QPushButton *probeStart = m_smartUi->button("btnProbeStart"))
         probeStart->setEnabled(machineIdle && m_senderState == SenderStopped &&
-                               !m_sdRun && !m_smartProbeTouchOffPending && lineCount > 0);
-    const bool canEditProbe = m_senderState == SenderStopped && !m_sdRun && !m_smartProbeTouchOffPending;
+                               !m_sdRun && !m_smartProbeTouchOffPending && !m_smartProbeOffsetPending && lineCount > 0);
+    const bool canEditProbe = m_senderState == SenderStopped && !m_sdRun && !m_smartProbeTouchOffPending &&
+        !m_smartProbeOffsetPending;
     const QStringList probeFields = {
         "btnProbePlate", "btnProbeSizeX", "btnProbeSizeY", "btnProbePointsX",
         "btnProbePointsY", "btnProbeZTop", "btnProbeZBottom", "btnProbeFeed"
@@ -1169,7 +1171,8 @@ void frmMain::updateSmartUi()
     }
     if (QPushButton *probeZ = m_smartUi->button("btnProbeZ"))
         probeZ->setEnabled(machineIdle && m_senderState == SenderStopped &&
-                           !m_sdRun && !m_heightMapMode && !m_smartProbeTouchOffPending);
+                           !m_sdRun && !m_heightMapMode && !m_smartProbeTouchOffPending &&
+                           !m_smartProbeOffsetPending);
     if (QPushButton *probeCancel = m_smartUi->button("btnProbeCancel"))
         probeCancel->setEnabled(m_heightMapMode && m_senderState != SenderStopped &&
                                 m_senderState != SenderStopping);

@@ -793,7 +793,8 @@ void frmMain::initSmartUi()
         }
         if (m_deviceState == DeviceAlarm || m_deviceState == DeviceDoor0 ||
             m_deviceState == DeviceDoor1 || m_deviceState == DeviceDoor2 ||
-            m_deviceState == DeviceDoor3 || ui->cmdHold->isChecked() || m_heightMapMode ||
+            m_deviceState == DeviceDoor3 || m_deviceState == DeviceHold0 ||
+            m_deviceState == DeviceHold1 || ui->cmdHold->isChecked() || m_heightMapMode ||
             m_smartMotionSequence != SmartMotionNone || m_smartToolChangePending ||
             m_smartToolChangeReady || m_smartProbeTouchOffPending) {
             QMessageBox::warning(this, tr("Change tool"),
@@ -830,6 +831,9 @@ void frmMain::initSmartUi()
         if (m_senderState == SenderTransferring && ui->cmdFilePause->isEnabled())
             ui->cmdFilePause->click();
 
+        m_smartUi->showToast(hasJob
+            ? tr("Pausing job at a safe point before tool change...")
+            : tr("Preparing tool-change position..."));
         updateSmartUi();
     });
 
@@ -928,7 +932,9 @@ void frmMain::updateSmartUi()
         const bool senderReady = m_smartToolChangeHasJob
             ? (m_senderState == SenderPaused || m_senderState == SenderChangingTool)
             : (m_senderState == SenderStopped);
-        if (senderReady) {
+        const bool machineReady = m_deviceState == DeviceIdle &&
+            !ui->cmdHold->isChecked();
+        if (senderReady && machineReady) {
             storeParserState();
             const double safeZ = qMax(30.0, toMetric(ui->txtWPosZ->value()));
             QStringList commands;
@@ -1103,7 +1109,9 @@ void frmMain::updateSmartUi()
             m_senderState == SenderStopped || m_senderState == SenderTransferring ||
             m_senderState == SenderPausing || m_senderState == SenderPaused ||
             m_senderState == SenderChangingTool;
-        tool->setEnabled(connected && senderCanPause && !m_heightMapMode &&
+        const bool grblNotHeld = m_deviceState != DeviceHold0 &&
+            m_deviceState != DeviceHold1 && !ui->cmdHold->isChecked();
+        tool->setEnabled(connected && grblNotHeld && senderCanPause && !m_heightMapMode &&
                          m_smartMotionSequence == SmartMotionNone &&
                          !m_smartToolChangePending && !m_smartToolChangeReady &&
                          !m_smartProbeTouchOffPending);

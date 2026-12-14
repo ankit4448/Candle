@@ -505,7 +505,8 @@ void frmMain::initSmartUi()
             QMessageBox::warning(this, tr("Probe Z"), tr("Connect to the GRBL controller first."));
             return;
         }
-        if (m_senderState != SenderStopped || m_sdRun || m_deviceState != DeviceIdle) {
+        if (m_senderState != SenderStopped || m_sdRun || m_heightMapMode ||
+            m_deviceState != DeviceIdle) {
             QMessageBox::warning(this, tr("Probe Z"),
                 tr("The machine must be connected and in GRBL Idle state."));
             return;
@@ -815,7 +816,7 @@ void frmMain::updateSmartUi()
     }
     if (QPushButton *probeZ = m_smartUi->button("btnProbeZ"))
         probeZ->setEnabled(machineIdle && m_senderState == SenderStopped &&
-                           !m_sdRun && !m_smartProbeTouchOffPending);
+                           !m_sdRun && !m_heightMapMode && !m_smartProbeTouchOffPending);
     if (QPushButton *probeCancel = m_smartUi->button("btnProbeCancel"))
         probeCancel->setEnabled(m_heightMapMode && m_senderState != SenderStopped &&
                                 m_senderState != SenderStopping);

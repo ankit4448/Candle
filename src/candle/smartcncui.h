@@ -40,6 +40,7 @@ public:
                         double mx, double my, double mz);
     void setLoadedFile(const QString &fileName, int lineCount);
     void setJobProgress(int percent, const QString &timeText);
+    void setJobMetadata(const QString &sizeText, const QString &heightMapText, int buffer);
     void setRecentFiles(const QStringList &paths);
     void setSpindleActive(bool active);
     void setHeightMapSummary(const QString &summary, int percent);

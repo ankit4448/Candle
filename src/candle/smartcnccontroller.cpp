@@ -391,7 +391,7 @@ void frmMain::initSmartUi()
                  caption = QString::fromLatin1(field.caption),
                  minimum = field.minimum, maximum = field.maximum,
                  decimals = field.decimals] {
-            if (m_senderState != SenderStopped || m_sdRun || m_heightMapMode)
+            if (m_senderState != SenderStopped || m_sdRun)
                 return;
             double selected = m_smartUi->numericValue(buttonName);
             if (showSmartNumericKeypad(this, caption, selected, decimals,
@@ -405,8 +405,7 @@ void frmMain::initSmartUi()
             QMessageBox::warning(this, tr("Probe"), tr("Connect to the GRBL controller first."));
             return;
         }
-        if (m_senderState != SenderStopped || m_sdRun || m_deviceState != DeviceIdle ||
-            m_heightMapMode) {
+        if (m_senderState != SenderStopped || m_sdRun || m_deviceState != DeviceIdle) {
             QMessageBox::warning(this, tr("Probe"),
                 tr("The machine must be connected, in GRBL Idle state, and outside a probing cycle."));
             return;
@@ -442,9 +441,9 @@ void frmMain::initSmartUi()
         }
 
         const QString confirmText = tr(
-            "Start PCB height-map probing (%1 x %2 points)?\\n"
-            "Area: %3 x %4 mm from current XY position (%5, %6).\\n"
-            "Z travel: %7 to %8 mm at %9 mm/min.\\n"
+            "Start PCB height-map probing (%1 x %2 points)?\n"
+            "Area: %3 x %4 mm from current XY position (%5, %6).\n"
+            "Z travel: %7 to %8 mm at %9 mm/min.\n"
             "Make sure the probe clip is connected and the PCB is secured.")
             .arg(pointsX).arg(pointsY)
             .arg(sizeX, 0, 'f', 2).arg(sizeY, 0, 'f', 2)
@@ -501,8 +500,7 @@ void frmMain::initSmartUi()
             QMessageBox::warning(this, tr("Probe Z"), tr("Connect to the GRBL controller first."));
             return;
         }
-        if (m_senderState != SenderStopped || m_sdRun || m_heightMapMode ||
-            m_deviceState != DeviceIdle) {
+        if (m_senderState != SenderStopped || m_sdRun || m_deviceState != DeviceIdle) {
             QMessageBox::warning(this, tr("Probe Z"),
                 tr("The machine must be connected and in GRBL Idle state."));
             return;
@@ -514,7 +512,7 @@ void frmMain::initSmartUi()
             return;
 
         const QString confirmText = tr(
-            "Probe Z down by up to 10 mm at %1 mm/min?\\n"
+            "Probe Z down by up to 10 mm at %1 mm/min?\n"
             "Place the %2 mm probe plate on the PCB and attach the probe clip.")
             .arg(feed, 0, 'f', 0).arg(plate, 0, 'f', 2);
         if (QMessageBox::question(this, tr("Confirm Z touch-off"), confirmText,
@@ -796,8 +794,7 @@ void frmMain::updateSmartUi()
         softStop->setEnabled(connected);
     if (QPushButton *probeStart = m_smartUi->button("btnProbeStart"))
         probeStart->setEnabled(machineIdle && m_senderState == SenderStopped &&
-                               !m_sdRun && !m_heightMapMode &&
-                               !m_smartProbeTouchOffPending && lineCount > 0);
+                               !m_sdRun && !m_smartProbeTouchOffPending && lineCount > 0);
     const bool canEditProbe = m_senderState == SenderStopped && !m_sdRun;
     const QStringList probeFields = {
         "btnProbePlate", "btnProbeSizeX", "btnProbeSizeY", "btnProbePointsX",

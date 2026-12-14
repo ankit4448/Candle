@@ -60,6 +60,7 @@
 #include "frmhelp.h"
 
 #include "tablehistorymanager/tablehistorymanager.h"
+#include "smartcncui.h"
 
 namespace Ui {
 class frmMain;
@@ -332,6 +333,7 @@ private:
 
     // Ui
     Ui::frmMain *ui;
+    SmartCncUi *m_smartUi;
 
     QMap<DeviceState, QString> m_deviceStatuses;
     QMap<DeviceState, QString> m_statusCaptions;
@@ -472,6 +474,8 @@ private:
     // Initialization
     void initVariables();
     void initUi();
+    void initSmartUi();
+    void updateSmartUi();
     void initDrawers();
     void initProgramTable();
     void initScriptWrapper();

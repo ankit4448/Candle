@@ -859,26 +859,36 @@ void frmMain::initSmartUi()
         updateSmartUi();
     });
 
-    // Existing machine/serial settings remain available through Candle's settings dialog.
-    connect(m_smartUi->button("btnConnectionSettings"), &QPushButton::clicked,
-            this, &frmMain::on_actServiceSettings_triggered);
+    auto saveThemePreference = [this](bool dark) {
+        m_smartUi->applyTheme(dark);
 
-    connect(m_smartUi->button("btnThemeLight"), &QPushButton::clicked, this, [this] {
-        m_smartUi->applyTheme(false);
         QSettings settings;
         settings.beginGroup("General");
-        settings.setValue("smartThemeDark", false);
-    });
-    connect(m_smartUi->button("btnThemeDark"), &QPushButton::clicked, this, [this] {
-        m_smartUi->applyTheme(true);
-        QSettings settings;
-        settings.beginGroup("General");
-        settings.setValue("smartThemeDark", true);
-    });
+        settings.setValue("smartTheme", dark ? "navy-cyan" : "light-workshop");
+        // Retain the legacy flag so older development builds keep the same theme.
+        settings.setValue("smartThemeDark", dark);
+        settings.endGroup();
+        settings.sync();
+
+        if (settings.status() != QSettings::NoError)
+            m_smartUi->showToast(tr("Theme applied, but could not be saved."));
+        else
+            m_smartUi->showToast(dark ? tr("Navy Cyan theme saved.") :
+                                        tr("Light Workshop theme saved."));
+    };
+    connect(m_smartUi->button("btnThemeLight"), &QPushButton::clicked,
+            this, [saveThemePreference] { saveThemePreference(false); });
+    connect(m_smartUi->button("btnThemeDark"), &QPushButton::clicked,
+            this, [saveThemePreference] { saveThemePreference(true); });
 
     QSettings settings;
     settings.beginGroup("General");
-    m_smartUi->applyTheme(settings.value("smartThemeDark", false).toBool());
+    const QString savedTheme = settings.value("smartTheme").toString();
+    const bool darkTheme = savedTheme.isEmpty()
+        ? settings.value("smartThemeDark", false).toBool()
+        : savedTheme.compare("navy-cyan", Qt::CaseInsensitive) == 0;
+    settings.endGroup();
+    m_smartUi->applyTheme(darkTheme);
 
     // Poll only the presentation layer; Candle remains the source of truth for machine state.
     QTimer *refresh = new QTimer(this);

@@ -728,7 +728,7 @@ QWidget *SmartCncUi::buildSettingsPage()
     auto createThemeCard = [this, page, themes](
         const QString &name, const QString &label,
         const QString &outerColor, const QString &cardColor,
-        const QString &accentColor, const QString &textColor,
+        const QString &accentColor, const QString &lineColor,
         int column) {
         QPushButton *button = new QPushButton(page);
         button->setObjectName(name);
@@ -745,7 +745,7 @@ QWidget *SmartCncUi::buildSettingsPage()
         preview->setFixedSize(180, 100);
         preview->setStyleSheet(
             QString("QFrame#%1Preview { background:%2; border:2px solid %3; border-radius:12px; }")
-                .arg(name).arg(outerColor, accentColor));
+                .arg(name).arg(outerColor, lineColor));
         QVBoxLayout *previewLayout = new QVBoxLayout(preview);
         previewLayout->setContentsMargins(10, 10, 10, 10);
         previewLayout->setSpacing(0);
@@ -754,7 +754,7 @@ QWidget *SmartCncUi::buildSettingsPage()
         sampleCard->setObjectName(name + "SampleCard");
         sampleCard->setStyleSheet(
             QString("QFrame#%1SampleCard { background:%2; border:1px solid %3; border-radius:8px; }")
-                .arg(name).arg(cardColor, outerColor));
+                .arg(name).arg(cardColor, lineColor));
         QVBoxLayout *sampleLayout = new QVBoxLayout(sampleCard);
         sampleLayout->setContentsMargins(8, 8, 8, 8);
         sampleLayout->addStretch(1);
@@ -769,26 +769,25 @@ QWidget *SmartCncUi::buildSettingsPage()
         cardLayout->addWidget(preview, 0, Qt::AlignHCenter);
 
         QLabel *themeName = new QLabel(label, button);
+        themeName->setObjectName(name + "Name");
         themeName->setAlignment(Qt::AlignCenter);
-        themeName->setStyleSheet(QString("font-size:23px; font-weight:700; color:%1;")
-                                     .arg(textColor));
+        themeName->setStyleSheet("font-size:23px; font-weight:700;");
         themeName->setAttribute(Qt::WA_TransparentForMouseEvents);
         cardLayout->addWidget(themeName);
 
         QLabel *selected = new QLabel(tr("SELECTED"), button);
         selected->setObjectName(name + "Selected");
         selected->setAlignment(Qt::AlignCenter);
-        selected->setStyleSheet(QString("font-size:11px; font-weight:700; color:%1;")
-                                    .arg(accentColor));
+        selected->setStyleSheet("font-size:11px; font-weight:700;");
         selected->setAttribute(Qt::WA_TransparentForMouseEvents);
         cardLayout->addWidget(selected);
         themes->addWidget(button, 0, column);
     };
 
     createThemeCard("btnThemeLight", tr("LIGHT WORKSHOP"),
-                    "#e9edf2", "#ffffff", "#1d4ed8", "#111827", 0);
+                    "#e9edf2", "#ffffff", "#1d4ed8", "#c3ccd8", 0);
     createThemeCard("btnThemeDark", tr("NAVY CYAN"),
-                    "#0f172a", "#1e293b", "#22d3ee", "#f8fafc", 1);
+                    "#0f172a", "#1e293b", "#22d3ee", "#3b4a61", 1);
 
     layout->addLayout(themes);
     layout->addStretch(1);
@@ -817,16 +816,21 @@ void SmartCncUi::updateThemeCardSelection()
         const bool selected = (i == 1) == m_dark;
         card->setChecked(selected);
         card->setProperty("selectedTheme", selected);
-        const QString cardBackground = i == 0
-            ? (m_dark ? "#273449" : "#eef1f6")
-            : (m_dark ? "#1e293b" : "#eef1f6");
+        const QString cardBackground = m_dark ? "#273449" : "#eef1f6";
+        const QString textColor = m_dark ? "#f8fafc" : "#111827";
         card->setStyleSheet(QString(
-            "QPushButton { background:%3; border:3px solid %1; border-radius:14px; padding:0; }"
+            "QPushButton { background:%3; color:%4; border:3px solid %1; border-radius:14px; padding:0; }"
             "QPushButton:checked { border:3px solid %2; }"
             "QPushButton:pressed { background:palette(midlight); }")
-                .arg(selected ? selectedBorder : idleBorder, selectedBorder, cardBackground));
-        if (QLabel *indicator = findChild<QLabel *>(names.at(i) + "Selected"))
+                .arg(selected ? selectedBorder : idleBorder, selectedBorder,
+                     cardBackground, textColor));
+        if (QLabel *name = findChild<QLabel *>(names.at(i) + "Name"))
+            name->setStyleSheet(QString("font-size:23px; font-weight:700; color:%1;").arg(textColor));
+        if (QLabel *indicator = findChild<QLabel *>(names.at(i) + "Selected")) {
+            indicator->setStyleSheet(QString("font-size:11px; font-weight:700; color:%1;")
+                                          .arg(selectedBorder));
             indicator->setVisible(selected);
+        }
     }
 }
 

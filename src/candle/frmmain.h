@@ -331,11 +331,24 @@ private:
         SendQueue = 2
     };
 
+    enum SmartMotionSequence {
+        SmartMotionNone = 0,
+        SmartMotionAreaCheck = 1,
+        SmartMotionToolChange = 2
+    };
+
     // Ui
     Ui::frmMain *ui;
     SmartCncUi *m_smartUi;
     bool m_smartProbeTouchOffPending;
     double m_smartProbePlateThickness;
+    SmartMotionSequence m_smartMotionSequence;
+    QString m_smartMotionCompletionCommand;
+    bool m_smartMotionAwaitingIdle;
+    bool m_smartToolChangePending;
+    bool m_smartToolChangeHasJob;
+    bool m_smartToolChangeReady;
+    bool m_smartToolChangeProbed;
 
     QMap<DeviceState, QString> m_deviceStatuses;
     QMap<DeviceState, QString> m_statusCaptions;

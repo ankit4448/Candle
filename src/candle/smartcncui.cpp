@@ -730,4 +730,5 @@ void SmartCncUi::applyTheme(bool dark)
 {
     m_dark = dark;
     setStyleSheet(dark ? QString::fromUtf8(kDarkStyle) : QString::fromUtf8(kLightStyle));
+    if (m_pages) showPage(m_pages->currentIndex());
 }

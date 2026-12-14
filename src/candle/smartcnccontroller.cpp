@@ -13,6 +13,9 @@
 #include <QSettings>
 #include <QTableView>
 #include <QTimer>
+#include <QToolBar>
+#include <QDockWidget>
+#include <QStatusBar>
 #include <QVBoxLayout>
 #include <QtMath>
 

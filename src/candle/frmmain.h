@@ -334,7 +334,9 @@ private:
     enum SmartMotionSequence {
         SmartMotionNone = 0,
         SmartMotionAreaCheck = 1,
-        SmartMotionToolChange = 2
+        SmartMotionToolChange = 2,
+        SmartMotionToolChangeZHome = 3,
+        SmartMotionToolChangeFullHome = 4
     };
 
     enum SmartProbeTouchOffStage {

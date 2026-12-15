@@ -1992,7 +1992,22 @@ void frmMain::on_sliProgram_valueChanged(int value)
 
 void frmMain::onConnectionDataReceived(QString data)
 {
-    if ((m_smartProbeTouchOffPending || m_smartProbeOffsetPending) &&
+    if ((m_smartMotionSequence == SmartMotionToolChangeZHome ||
+         m_smartMotionSequence == SmartMotionToolChangeFullHome) &&
+        data.contains("ALARM:", Qt::CaseInsensitive)) {
+        m_homing = false;
+        m_smartMotionSequence = SmartMotionNone;
+        m_smartMotionCompletionCommand.clear();
+        m_smartMotionAwaitingIdle = false;
+        m_smartToolChangePending = false;
+        m_smartToolChangeReady = false;
+        m_smartToolChangeProbed = false;
+        m_smartToolChangeHasJob = false;
+        if (m_smartUi)
+            m_smartUi->showToast(
+                tr("Change Tool homing failed. Resolve the GRBL limit alarm, then re-home before retrying."));
+        updateSmartUi();
+    } else if ((m_smartProbeTouchOffPending || m_smartProbeOffsetPending) &&
         data.contains("ALARM:", Qt::CaseInsensitive)) {
         const bool probeFailed = data.contains("ALARM: Probe fail", Qt::CaseInsensitive);
         m_smartProbeTouchOffPending = false;
@@ -2482,23 +2497,40 @@ void frmMain::onConnectionDataReceived(QString data)
                         ca.command.trimmed().compare(
                             m_smartMotionCompletionCommand, Qt::CaseInsensitive) == 0;
                     if (response.contains("error", Qt::CaseInsensitive)) {
-                        const SmartMotionSequence failedSequence = m_smartMotionSequence;
-                        m_smartMotionSequence = SmartMotionNone;
-                        m_smartMotionCompletionCommand.clear();
-                        m_smartMotionAwaitingIdle = false;
-                        m_smartToolChangePending = false;
-                        m_smartToolChangeReady = false;
-                        m_smartToolChangeProbed = false;
-                        m_smartToolChangeHasJob = false;
-                        m_queue.clear();
-                        if (m_smartUi) {
-                            m_smartUi->hideToolChangeDialog();
-                            m_smartUi->showToast(
-                                failedSequence == SmartMotionAreaCheck
-                                    ? tr("Area check failed - reset may be required")
-                                    : tr("Tool-change positioning failed"));
+                        if (m_smartMotionSequence == SmartMotionToolChangeZHome &&
+                            response.contains("error:3", Qt::CaseInsensitive)) {
+                            // $HZ is an optional compile-time GRBL feature. Stock
+                            // GRBL 1.1h rejects it with error:3, so use the supported
+                            // full homing cycle (Z first, then configured X/Y axes).
+                            m_homing = true;
+                            m_updateSpindleSpeed = true;
+                            m_smartMotionSequence = SmartMotionToolChangeFullHome;
+                            m_smartMotionCompletionCommand = "$H";
+                            m_smartMotionAwaitingIdle = false;
+                            if (m_smartUi)
+                                m_smartUi->showToast(
+                                    tr("Z-only homing unavailable. Running the configured full GRBL homing cycle..."));
+                            sendCommand("$H", -1, m_settings->showUICommands());
+                        } else {
+                            const SmartMotionSequence failedSequence = m_smartMotionSequence;
+                            m_smartMotionSequence = SmartMotionNone;
+                            m_smartMotionCompletionCommand.clear();
+                            m_smartMotionAwaitingIdle = false;
+                            m_smartToolChangePending = false;
+                            m_smartToolChangeReady = false;
+                            m_smartToolChangeProbed = false;
+                            m_smartToolChangeHasJob = false;
+                            m_homing = false;
+                            m_queue.clear();
+                            if (m_smartUi) {
+                                m_smartUi->hideToolChangeDialog();
+                                m_smartUi->showToast(
+                                    failedSequence == SmartMotionAreaCheck
+                                        ? tr("Area check failed - reset may be required")
+                                        : tr("Tool-change homing/positioning failed"));
+                            }
+                            grblReset();
                         }
-                        grblReset();
                     } else if (isSequenceCompletion) {
                         m_smartMotionAwaitingIdle = true;
                     }
@@ -2556,7 +2588,7 @@ void frmMain::onConnectionDataReceived(QString data)
                 }
 
                 // Homing response
-                if ((uncomment == "$H" || uncomment == "$T") && m_homing) {
+                if ((uncomment == "$H" || uncomment == "$HZ" || uncomment == "$T") && m_homing) {
                     m_homing = false;
 
                     // Query grbl settings

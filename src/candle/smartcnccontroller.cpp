@@ -1025,7 +1025,10 @@ void frmMain::initSmartUi()
         }
 
         if (QMessageBox::question(this, tr("Confirm tool change"),
-                tr("Stop the spindle, lift Z, and move XY to work zero for tool changing?"),
+                tr("Stop the spindle, home Z to its upper limit, then move XY to the current work zero?\n"
+                   "GRBL will perform its configured switch pull-off. If this firmware does not "
+                   "support Z-only homing, it will run the full configured homing cycle (Z, then X/Y) "
+                   "before moving to work zero. Keep all homing paths clear."),
                 QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
             return;
 
@@ -1163,7 +1166,7 @@ void frmMain::updateSmartUi()
 
     const bool connected = m_currentConnection && m_currentConnection->isConnected();
 
-    // Start a manual tool-change move only after the sender has drained and GRBL is Idle.
+    // Start tool-change positioning only after the sender has drained and GRBL is Idle.
     if (m_smartToolChangePending && m_smartMotionSequence == SmartMotionNone &&
         connected && m_deviceState == DeviceIdle && m_commands.isEmpty() && m_queue.isEmpty()) {
         if (m_smartToolChangeHasJob && m_senderState == SenderStopped) {
@@ -1177,24 +1180,18 @@ void frmMain::updateSmartUi()
             !ui->cmdHold->isChecked();
         if (senderReady && machineReady) {
             storeParserState();
-            const double safeZ = qMax(30.0, toMetric(ui->txtWPosZ->value()));
-            QStringList commands;
-            commands << "G21G90G94M5"
-                     << QString("G0Z%1").arg(safeZ, 0, 'f', 3)
-                     << "G0X0Y0";
-            const QStringList restoreLines = m_storedParserStatus.split('\n');
-            for (const QString &line : restoreLines)
-                if (!line.trimmed().isEmpty())
-                    commands << line.trimmed();
+            ui->cmdSpindle->setChecked(false);
 
-            if (!commands.isEmpty()) {
-                m_smartMotionSequence = SmartMotionToolChange;
-                m_smartMotionCompletionCommand = commands.last();
-                m_smartMotionAwaitingIdle = false;
-                ui->cmdSpindle->setChecked(false);
-                sendCommands(commands.join('\n'), -1);
-                m_smartUi->showToast(tr("Positioning for tool change..."));
-            }
+            // Home Z against its real switch. Standard stock GRBL builds may not
+            // include the optional $HZ command, so the response handler falls
+            // back to the configured full $H cycle when $HZ is unsupported.
+            m_smartMotionSequence = SmartMotionToolChangeZHome;
+            m_smartMotionCompletionCommand = "$HZ";
+            m_smartMotionAwaitingIdle = false;
+            m_homing = true;
+            m_updateSpindleSpeed = true;
+            sendCommands("G21G90G94\n$HZ", -1);
+            m_smartUi->showToast(tr("Homing Z to its upper limit..."));
         }
     }
 
@@ -1208,6 +1205,22 @@ void frmMain::updateSmartUi()
 
         if (completed == SmartMotionAreaCheck) {
             m_smartUi->showToast(tr("Area check done"));
+        } else if (completed == SmartMotionToolChangeZHome ||
+                   completed == SmartMotionToolChangeFullHome) {
+            // Z homing is complete (and, on the fallback path, the configured
+            // X/Y homing cycle is complete too). Now move to the active work zero.
+            QStringList commands;
+            commands << "G21G90G94G0X0Y0";
+            const QStringList restoreLines = m_storedParserStatus.split('\n');
+            for (const QString &line : restoreLines)
+                if (!line.trimmed().isEmpty())
+                    commands << line.trimmed();
+
+            m_smartMotionSequence = SmartMotionToolChange;
+            m_smartMotionCompletionCommand = commands.last();
+            m_smartMotionAwaitingIdle = false;
+            sendCommands(commands.join('\n'), -1);
+            m_smartUi->showToast(tr("Z homed. Moving XY to work zero..."));
         } else if (completed == SmartMotionToolChange) {
             m_smartToolChangePending = false;
             m_smartToolChangeReady = true;

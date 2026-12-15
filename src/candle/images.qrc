@@ -1,6 +1,6 @@
 <RCC>
   <qresource prefix="/">
-    <file>images/MakeDIY_MD.png</file>
+    <file alias="images/MakeDIY_MD.png">../../branding/MakeDIY-Original.png.png</file>
     <file>images/MakeDIY.ico</file>
     <file>images/circle_down.png</file>
     <file>images/circle_left.png</file>

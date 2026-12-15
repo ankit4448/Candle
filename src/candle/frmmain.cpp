@@ -2003,6 +2003,8 @@ void frmMain::onConnectionDataReceived(QString data)
         m_smartToolChangeReady = false;
         m_smartToolChangeProbed = false;
         m_smartToolChangeHasJob = false;
+        m_commands.clear();
+        m_queue.clear();
         if (m_smartUi)
             m_smartUi->showToast(
                 tr("Change Tool homing failed. Resolve the GRBL limit alarm, then re-home before retrying."));
@@ -2587,8 +2589,12 @@ void frmMain::onConnectionDataReceived(QString data)
                     setupCoordsTextboxes();
                 }
 
-                // Homing response
-                if ((uncomment == "$H" || uncomment == "$HZ" || uncomment == "$T") && m_homing) {
+                // Homing response. An unsupported $HZ returns error:3 and must
+                // not be treated as a completed homing cycle; the handler above
+                // will start the full $H fallback instead.
+                if ((uncomment == "$H" || uncomment == "$T" ||
+                     (uncomment == "$HZ" &&
+                      !response.contains("error:3", Qt::CaseInsensitive))) && m_homing) {
                     m_homing = false;
 
                     // Query grbl settings

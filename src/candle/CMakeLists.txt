@@ -19,7 +19,7 @@ execute_process(
     RESULT_VARIABLE MAKEDIY_ICON_GENERATION_RESULT
 )
 if(NOT MAKEDIY_ICON_GENERATION_RESULT EQUAL 0)
-    message(FATAL_ERROR "MakeDIY icon generation failed. Install Pillow with: python -m pip install Pillow")
+    message(FATAL_ERROR "MakeDIY icon generation failed. Install Pillow (Windows: python -m pip install Pillow; Raspberry Pi OS: sudo apt install python3-pil) and re-run CMake.")
 endif()
 
 find_package(Qt5 COMPONENTS Core Widgets OpenGL SerialPort Script ScriptTools LinguistTools Network WebSockets Help REQUIRED)

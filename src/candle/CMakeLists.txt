@@ -138,8 +138,8 @@ add_custom_target(
 
 # Install
 # MakeDIY plugins
-install(DIRECTORY ${CMAKE_SOURCE_DIR}/src/candleplugins
-    DESTINATION ${GENERAL_DESTINATION}
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/src/candleplugins/
+    DESTINATION ${GENERAL_DESTINATION}/MakeDIYplugins
     FILES_MATCHING
     PATTERN *.*
     PATTERN *.pro EXCLUDE

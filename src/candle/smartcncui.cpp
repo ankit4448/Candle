@@ -360,7 +360,7 @@ QWidget *SmartCncUi::buildFilesPage()
     addLocalFile->setMinimumWidth(190);
     addLocalFile->setToolTip(
         "Temporary laptop testing: select a G-code file from this computer "
-        "and load it into Candle. The final Raspberry Pi version will list files "
+        "and load it into MakeDIY. The final Raspberry Pi version will list files "
         "stored on the Pi.");
     storageLayout->addWidget(addLocalFile);
     layout->addWidget(storage);
@@ -645,7 +645,7 @@ QWidget *SmartCncUi::buildJobPage()
     layout->setContentsMargins(10, 10, 10, 10);
     layout->setSpacing(10);
 
-    // Left: retain Candle's native OpenGL toolpath visualizer.
+    // Left: retain the native OpenGL toolpath visualizer.
     QFrame *visualizerCard = qobject_cast<QFrame *>(makeCard(page));
     visualizerCard->setFixedWidth(528);
     QVBoxLayout *visualizerLayout = new QVBoxLayout(visualizerCard);

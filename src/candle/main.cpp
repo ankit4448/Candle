@@ -11,6 +11,7 @@
 #include <QFontDatabase>
 #include <QMessageBox>
 #include <QDir>
+#include <QSettings>
 
 #include "parser/gcodepreprocessorutils.h"
 #include "parser/gcodeparser.h"
@@ -48,6 +49,17 @@ int main(int argc, char *argv[])
     QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
 #endif
     QApplication a(argc, argv);
+
+    // Preserve existing user preferences when the product identity changes.
+    QSettings legacySettings("Candle", "Candle");
+    QSettings brandedSettings("MakeDIY", "MakeDIY");
+    if (brandedSettings.allKeys().isEmpty()) {
+        const QStringList legacyKeys = legacySettings.allKeys();
+        for (const QString &key : legacyKeys)
+            brandedSettings.setValue(key, legacySettings.value(key));
+        if (!legacyKeys.isEmpty())
+            brandedSettings.sync();
+    }
 
     a.setOrganizationName(APP_NAME);
     a.setApplicationName(APP_NAME);

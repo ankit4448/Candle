@@ -505,13 +505,6 @@ void frmMain::initSmartUi()
                 tr("The machine must be connected, in GRBL Idle state, and outside any active job, probe, or movement workflow."));
             return;
         }
-        if (m_programModel.rowCount() <= 1) {
-            QMessageBox::warning(this, tr("Probe"),
-                tr("Load the G-code program before probing. Loading a new program resets previous height-map data."));
-            showSmartPage(0);
-            return;
-        }
-
         const double sizeX = m_smartUi->numericValue("btnProbeSizeX");
         const double sizeY = m_smartUi->numericValue("btnProbeSizeY");
         const double zTop = m_smartUi->numericValue("btnProbeZTop");
@@ -1355,8 +1348,11 @@ void frmMain::updateSmartUi()
     if (QPushButton *softStop = m_smartUi->button("btnEmergencyStop"))
         softStop->setEnabled(connected);
 
+    // Height-map probing is generated from its own native probe model and
+    // does not require a G-code job to be loaded. A job is only required
+    // later when the completed map is applied to program compensation.
     if (QPushButton *probeStart = m_smartUi->button("btnProbeStart"))
-        probeStart->setEnabled(manualMotionAllowed && lineCount > 0);
+        probeStart->setEnabled(manualMotionAllowed);
     const bool canEditProbe = m_senderState == SenderStopped && !m_sdRun &&
         !controllerSequenceBusy && !m_heightMapMode && !smartSequenceBusy;
     const QStringList probeFields = {

@@ -282,6 +282,7 @@ void frmMain::initSmartUi()
         return connected && m_deviceState == DeviceIdle &&
             m_senderState == SenderStopped && !m_sdRun && !ui->cmdHold->isChecked() &&
             !m_homing && !m_aborting && !m_reseting &&
+            m_commands.isEmpty() && m_queue.isEmpty() &&
             !m_heightMapMode && m_smartMotionSequence == SmartMotionNone &&
             !m_smartToolChangePending && !m_smartToolChangeReady &&
             !m_smartProbeTouchOffPending && !m_smartProbeOffsetPending;
@@ -364,6 +365,7 @@ void frmMain::initSmartUi()
     connect(m_smartUi->button("btnHome"), &QPushButton::clicked, this, [this] {
         const bool connected = m_currentConnection && m_currentConnection->isConnected();
         const bool workflowClear = !m_homing && !m_aborting && !m_reseting &&
+            m_commands.isEmpty() && m_queue.isEmpty() &&
             !m_heightMapMode && m_smartMotionSequence == SmartMotionNone && !m_smartToolChangePending &&
             !m_smartToolChangeReady && !m_smartProbeTouchOffPending &&
             !m_smartProbeOffsetPending;
@@ -375,6 +377,7 @@ void frmMain::initSmartUi()
     connect(m_smartUi->button("btnUnlock"), &QPushButton::clicked, this, [this] {
         const bool connected = m_currentConnection && m_currentConnection->isConnected();
         const bool workflowClear = !m_homing && !m_aborting && !m_reseting &&
+            m_commands.isEmpty() && m_queue.isEmpty() &&
             !m_heightMapMode && m_smartMotionSequence == SmartMotionNone && !m_smartToolChangePending &&
             !m_smartToolChangeReady && !m_smartProbeTouchOffPending &&
             !m_smartProbeOffsetPending;
@@ -578,6 +581,7 @@ void frmMain::initSmartUi()
                 : (m_smartMotionSequence == SmartMotionNone &&
                    !m_smartToolChangePending && !m_smartToolChangeReady));
         if (!senderAllowed || m_sdRun || m_heightMapMode || m_deviceState != DeviceIdle ||
+            !m_commands.isEmpty() || !m_queue.isEmpty() ||
             !smartSequenceAllowed || m_smartProbeTouchOffPending || m_smartProbeOffsetPending) {
             QMessageBox::warning(this, tr("Probe Z"),
                 tr("The machine must be in GRBL Idle state before touching off Z."));
@@ -607,6 +611,7 @@ void frmMain::initSmartUi()
         if (!m_currentConnection || !m_currentConnection->isConnected() ||
             !stillAllowed || m_smartMotionSequence != SmartMotionNone ||
             m_sdRun || m_heightMapMode || m_deviceState != DeviceIdle ||
+            !m_commands.isEmpty() || !m_queue.isEmpty() ||
             m_smartProbeTouchOffPending || m_smartProbeOffsetPending)
             return;
 
@@ -897,7 +902,8 @@ void frmMain::initSmartUi()
                 tr("Wait until the current sender operation can be paused."));
             return;
         }
-        if (!hasJob && m_deviceState != DeviceIdle) {
+        if (!hasJob && (m_deviceState != DeviceIdle ||
+                        !m_commands.isEmpty() || !m_queue.isEmpty())) {
             QMessageBox::warning(this, tr("Change tool"),
                 tr("Wait until GRBL is Idle before starting a tool change."));
             return;
@@ -926,7 +932,8 @@ void frmMain::initSmartUi()
             m_deviceState == DeviceDoor1 || m_deviceState == DeviceDoor2 ||
             m_deviceState == DeviceDoor3 || m_deviceState == DeviceHold0 ||
             m_deviceState == DeviceHold1 || ui->cmdHold->isChecked() ||
-            (!stillHasJob && m_deviceState != DeviceIdle)) {
+            (!stillHasJob && (m_deviceState != DeviceIdle ||
+                              !m_commands.isEmpty() || !m_queue.isEmpty()))) {
             QMessageBox::warning(this, tr("Change tool"),
                 tr("Machine state changed. Resolve the active operation and try again."));
             return;
@@ -1210,6 +1217,7 @@ void frmMain::updateSmartUi()
     const bool motionBusy = controllerSequenceBusy || m_heightMapMode || smartSequenceBusy;
     const bool manualMotionAllowed = machineIdle &&
         m_senderState == SenderStopped && !m_sdRun &&
+        m_commands.isEmpty() && m_queue.isEmpty() &&
         !ui->cmdHold->isChecked() && !motionBusy;
 
     if (QPushButton *pause = m_smartUi->button("btnJobPause")) {
@@ -1223,7 +1231,7 @@ void frmMain::updateSmartUi()
         pause->setEnabled(connected && grblCanPause &&
                           m_senderState == SenderTransferring && !motionBusy);
     }
-    if (QPushButton *resume = m_smartUi->button("btnJobResume"))
+    if (QPushButton *resume = m_smartUi->button("btnJobResume")) {
         const bool grblCanResume = m_deviceState == DeviceIdle ||
             (ui->cmdHold->isChecked() &&
              (m_deviceState == DeviceHold0 || m_deviceState == DeviceHold1));
@@ -1231,6 +1239,7 @@ void frmMain::updateSmartUi()
                            (m_senderState == SenderPaused ||
                             m_senderState == SenderChangingTool ||
                             ui->cmdHold->isChecked()));
+    }
     if (QPushButton *start = m_smartUi->button("btnJobStart"))
         start->setEnabled(manualMotionAllowed && lineCount > 0);
     if (QPushButton *abort = m_smartUi->button("btnJobAbort"))
@@ -1262,8 +1271,9 @@ void frmMain::updateSmartUi()
                          !m_smartProbeTouchOffPending && !m_smartProbeOffsetPending && !m_sdRun);
     }
 
-    const bool workflowClear = !m_heightMapMode &&
-        m_smartMotionSequence == SmartMotionNone && !m_smartToolChangePending &&
+    const bool workflowClear = !controllerSequenceBusy &&
+        m_commands.isEmpty() && m_queue.isEmpty() &&
+        !m_heightMapMode && m_smartMotionSequence == SmartMotionNone && !m_smartToolChangePending &&
         !m_smartToolChangeReady && !m_smartProbeTouchOffPending &&
         !m_smartProbeOffsetPending;
     if (QPushButton *home = m_smartUi->button("btnHome"))

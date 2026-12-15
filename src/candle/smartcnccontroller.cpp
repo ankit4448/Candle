@@ -465,7 +465,7 @@ void frmMain::initSmartUi()
         });
     }
 
-    connect(m_smartUi->button("btnProbeStart"), &QPushButton::clicked, this, [this] {
+    connect(m_smartUi->button("btnProbeStart"), &QPushButton::clicked, this, [this, smartManualMotionAllowed] {
         if (!m_currentConnection || !m_currentConnection->isConnected()) {
             QMessageBox::warning(this, tr("Probe"), tr("Connect to the GRBL controller first."));
             return;
@@ -695,7 +695,7 @@ void frmMain::initSmartUi()
     });
 
     // JOB controls use Candle's existing sender and GRBL command queues.
-    connect(m_smartUi->button("btnJobStart"), &QPushButton::clicked, this, [this] {
+    connect(m_smartUi->button("btnJobStart"), &QPushButton::clicked, this, [this, smartManualMotionAllowed] {
         if (!m_currentConnection || !m_currentConnection->isConnected()) {
             QMessageBox::information(this, tr("Job"), tr("Connect the controller and wait for GRBL Idle."));
             return;
@@ -784,7 +784,7 @@ void frmMain::initSmartUi()
             on_cmdFileAbort_clicked();
     });
 
-    connect(m_smartUi->button("btnCheckArea"), &QPushButton::clicked, this, [this] {
+    connect(m_smartUi->button("btnCheckArea"), &QPushButton::clicked, this, [this, smartManualMotionAllowed] {
         if (!m_currentConnection || !m_currentConnection->isConnected()) {
             QMessageBox::warning(this, tr("Check area"),
                 tr("Connect the controller and wait for GRBL Idle before checking the area."));

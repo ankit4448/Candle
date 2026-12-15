@@ -501,7 +501,7 @@ void frmMain::initSmartUi()
 
         if (QMessageBox::question(this, tr("Exit controller"),
                 tr("Close the CNC controller application?\\n"
-                   "This does not switch off the machine or Raspberry Pi."),
+                   "The machine power will remain on."),
                 QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes)
             close();
     });

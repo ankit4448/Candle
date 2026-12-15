@@ -88,6 +88,7 @@ static QIcon makeSmartIcon(const QString &name, const QColor &color)
 
 static const char *kLightStyle = R"(
 QWidget#smartCncRoot { background:#e9edf2; color:#111827; font-family:'Segoe UI',Arial,sans-serif; }
+QWidget#smartBody, QStackedWidget#smartPages, QWidget#smartFilesPage, QWidget#smartJogPage, QWidget#smartProbePage, QWidget#smartJobPage, QWidget#smartSettingsPage { background:#e9edf2; }
 QFrame#smartHeader, QFrame#smartNav { background:#ffffff; border:0; }
 QFrame#smartHeader { border-bottom:1px solid #c3ccd8; }
 QFrame#smartNav { border-right:1px solid #c3ccd8; }
@@ -110,6 +111,7 @@ QProgressBar::chunk { background:#1d4ed8; border-radius:7px; }
 
 static const char *kDarkStyle = R"(
 QWidget#smartCncRoot { background:#0f172a; color:#f8fafc; font-family:'Segoe UI',Arial,sans-serif; }
+QWidget#smartBody, QStackedWidget#smartPages, QWidget#smartFilesPage, QWidget#smartJogPage, QWidget#smartProbePage, QWidget#smartJobPage, QWidget#smartSettingsPage { background:#0f172a; }
 QFrame#smartHeader, QFrame#smartNav { background:#1e293b; border:0; }
 QFrame#smartHeader { border-bottom:1px solid #3b4a61; }
 QFrame#smartNav { border-right:1px solid #3b4a61; }
@@ -142,6 +144,7 @@ SmartCncUi::SmartCncUi(QWidget *parent)
       m_toastLabel(nullptr)
 {
     setObjectName("smartCncRoot");
+    setAttribute(Qt::WA_StyledBackground, true);
     setMinimumSize(1024, 600);
     QVBoxLayout *root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
@@ -276,6 +279,8 @@ void SmartCncUi::buildHeader(QVBoxLayout *root)
 void SmartCncUi::buildNavigationAndPages(QVBoxLayout *root)
 {
     QWidget *body = new QWidget(this);
+    body->setObjectName("smartBody");
+    body->setAttribute(Qt::WA_StyledBackground, true);
     QHBoxLayout *bodyLayout = new QHBoxLayout(body);
     bodyLayout->setContentsMargins(0, 0, 0, 0);
     bodyLayout->setSpacing(0);
@@ -310,17 +315,27 @@ void SmartCncUi::buildNavigationAndPages(QVBoxLayout *root)
     m_pages->addWidget(buildProbePage());
     m_pages->addWidget(buildJobPage());
     m_pages->addWidget(buildSettingsPage());
-    m_pages->setCurrentIndex(3);
+    m_pages->setCurrentIndex(1);
 
     bodyLayout->addWidget(nav);
     bodyLayout->addWidget(m_pages, 1);
     root->addWidget(body, 1);
-    showPage(3);
+    showPage(1);
 }
 
 QWidget *SmartCncUi::buildFilesPage()
 {
     QWidget *page = new QWidget(this);
+    page->setObjectName("smartSettingsPage");
+    page->setAttribute(Qt::WA_StyledBackground, true);
+    page->setObjectName("smartJobPage");
+    page->setAttribute(Qt::WA_StyledBackground, true);
+    page->setObjectName("smartProbePage");
+    page->setAttribute(Qt::WA_StyledBackground, true);
+    page->setObjectName("smartJogPage");
+    page->setAttribute(Qt::WA_StyledBackground, true);
+    page->setObjectName("smartFilesPage");
+    page->setAttribute(Qt::WA_StyledBackground, true);
     QVBoxLayout *layout = new QVBoxLayout(page);
     layout->setContentsMargins(10, 10, 10, 10);
     layout->setSpacing(10);
@@ -499,7 +514,7 @@ QWidget *SmartCncUi::buildProbePage()
         button->setMinimumHeight(minHeight);
         button->setProperty("numericValue", value);
         button->setProperty("numericDecimals", decimals);
-        button->setStyleSheet("text-align:left; padding:0 14px;");
+        button->setStyleSheet("text-align:left; padding:0;");
 
         QHBoxLayout *buttonLayout = new QHBoxLayout(button);
         buttonLayout->setContentsMargins(12, 4, 12, 4);
@@ -508,6 +523,8 @@ QWidget *SmartCncUi::buildProbePage()
         QLabel *title = new QLabel(caption, button);
         title->setAttribute(Qt::WA_TransparentForMouseEvents);
         title->setProperty("muted", true);
+        title->setMinimumWidth(0);
+        title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
         title->setStyleSheet("font-size:14px; font-weight:400;");
         buttonLayout->addWidget(title, 1);
 
@@ -515,7 +532,8 @@ QWidget *SmartCncUi::buildProbePage()
         number->setAttribute(Qt::WA_TransparentForMouseEvents);
         number->setObjectName(name + "Value");
         number->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-        number->setStyleSheet("font-size:23px; font-weight:700;");
+        number->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+        number->setStyleSheet("font:700 23px 'Consolas','Courier New',monospace;");
         buttonLayout->addWidget(number);
         return button;
     };

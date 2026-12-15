@@ -817,8 +817,19 @@ void frmMain::initSmartUi()
     });
 
     connect(m_smartUi->button("btnJobPause"), &QPushButton::clicked, this, [this] {
+        if (!m_currentConnection || !m_currentConnection->isConnected() ||
+            m_senderState != SenderTransferring || m_sdRun ||
+            ui->cmdHold->isChecked())
+            return;
+
+        // Stop Candle from streaming any new G-code, then issue GRBL's
+        // real-time feed hold so the machine stops motion immediately.
         if (ui->cmdFilePause->isEnabled())
             ui->cmdFilePause->click();
+        m_currentConnection->send("!");
+        ui->cmdHold->setChecked(true);
+        m_smartUi->showToast(tr("Pausing job..."));
+        updateSmartUi();
     });
 
     connect(m_smartUi->button("btnJobResume"), &QPushButton::clicked, this, [this] {
@@ -826,11 +837,25 @@ void frmMain::initSmartUi()
             m_smartUi->showToast(tr("Probe Z and Resume in the Change Tool dialog."));
             return;
         }
-        if (ui->cmdHold->isChecked()) {
-            ui->cmdHold->click();
-        } else if (ui->cmdFilePause->isEnabled()) {
-            ui->cmdFilePause->click();
+        if (!m_currentConnection || !m_currentConnection->isConnected())
+            return;
+
+        // The hidden Candle pause button can be disabled while SenderPausing.
+        // Restore the sender state directly before releasing GRBL's feed hold.
+        if (m_senderState == SenderPausing || m_senderState == SenderPaused ||
+            m_senderState == SenderChangingTool) {
+            ui->cmdFilePause->setChecked(false);
+            on_cmdFilePause_clicked(false);
         }
+
+        if (ui->cmdHold->isChecked()) {
+            ui->cmdHold->click(); // Sends GRBL real-time resume (~).
+        } else if (m_senderState == SenderPaused || m_senderState == SenderPausing) {
+            // Defensive fallback for a sender-only pause.
+            ui->cmdFilePause->setChecked(false);
+            on_cmdFilePause_clicked(false);
+        }
+        updateSmartUi();
     });
 
     connect(m_smartUi->button("btnJobAbort"), &QPushButton::clicked, this, [this] {
@@ -861,9 +886,22 @@ void frmMain::initSmartUi()
         if (m_senderState == SenderStopped || m_senderState == SenderStopping)
             return;
         if (QMessageBox::question(this, tr("Abort job"),
-                tr("Abort this job? The current progress will be lost."),
-                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes)
-            on_cmdFileAbort_clicked();
+                tr("Abort this job immediately? GRBL will stop the motion, clear buffered commands, "
+                   "and reset the controller. Re-home the machine before the next job if required."),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes) {
+            if (!m_currentConnection || !m_currentConnection->isConnected())
+                return;
+
+            // Use Candle's existing safe-abort monitor: feed-hold first, wait
+            // until machine coordinates stop changing, then GRBL soft-reset.
+            // This avoids placing M2 behind already-buffered G-code.
+            m_aborting = true;
+            setSenderState(SenderStopping);
+            m_currentConnection->send("!");
+            ui->cmdHold->setChecked(true);
+            m_smartUi->showToast(tr("Abort requested. Stopping motion and clearing the controller..."));
+            updateSmartUi();
+        }
     });
 
     connect(m_smartUi->button("btnCheckArea"), &QPushButton::clicked, this, [this, smartManualMotionAllowed] {

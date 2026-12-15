@@ -1992,19 +1992,29 @@ void frmMain::on_sliProgram_valueChanged(int value)
 
 void frmMain::onConnectionDataReceived(QString data)
 {
-    if (m_smartProbeTouchOffPending &&
-        data.contains("ALARM: Probe fail", Qt::CaseInsensitive)) {
+    if ((m_smartProbeTouchOffPending || m_smartProbeOffsetPending) &&
+        data.contains("ALARM:", Qt::CaseInsensitive)) {
+        const bool probeFailed = data.contains("ALARM: Probe fail", Qt::CaseInsensitive);
         m_smartProbeTouchOffPending = false;
         m_smartProbeTouchOffStage = SmartProbeTouchOffNone;
         m_smartProbeFineFeed = 0.0;
+        m_smartProbeOffsetPending = false;
+        m_smartProbeOffsetCompletionCommand.clear();
+        // The probe sequence owns the command queue while it is active.
+        // Drop later sequence steps if any stage raises a GRBL alarm.
+        m_queue.clear();
         if (m_smartUi)
-            m_smartUi->setDetectedZ(tr("probe failed - check clip"));
+            m_smartUi->setDetectedZ(probeFailed
+                ? tr("probe failed - check clip")
+                : tr("probe interrupted - GRBL alarm"));
         if (m_smartToolChangeReady) {
             m_smartToolChangeProbed = false;
             if (m_smartUi)
                 m_smartUi->updateToolChangeDialog(
                     m_smartToolChangeHasJob,
-                    tr("Probe failed. Check the clip and try again."),
+                    probeFailed
+                        ? tr("Probe failed. Check the clip and try again.")
+                        : tr("Probe sequence stopped by a GRBL alarm. Resolve it and try again."),
                     false);
         }
         updateSmartUi();
@@ -2014,6 +2024,7 @@ void frmMain::onConnectionDataReceived(QString data)
         m_smartProbeTouchOffStage = SmartProbeTouchOffNone;
         m_smartProbeFineFeed = 0.0;
         m_smartProbeOffsetPending = false;
+        m_queue.clear();
         m_smartProbeOffsetCompletionCommand.clear();
         if (m_smartUi)
             m_smartUi->setDetectedZ(tr("probe interrupted"));
@@ -2425,6 +2436,7 @@ void frmMain::onConnectionDataReceived(QString data)
 
                 if (m_smartProbeTouchOffPending &&
                     response.contains("error", Qt::CaseInsensitive)) {
+                    m_queue.clear();
                     m_smartProbeTouchOffPending = false;
                     m_smartProbeTouchOffStage = SmartProbeTouchOffNone;
                     m_smartProbeFineFeed = 0.0;

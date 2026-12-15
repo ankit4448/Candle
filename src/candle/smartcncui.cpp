@@ -582,6 +582,14 @@ QWidget *SmartCncUi::buildProbePage()
     detected->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     detected->setStyleSheet("font-size:13px;");
     leftLayout->addWidget(detected);
+
+    QLabel *probeContact = new QLabel("P", left);
+    probeContact->setObjectName("lblProbeContact");
+    probeContact->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    probeContact->setFixedHeight(24);
+    probeContact->setStyleSheet("font-size:22px; font-weight:900; color:#dc2626; padding-right:8px;");
+    probeContact->setVisible(false);
+    leftLayout->addWidget(probeContact);
     leftLayout->addStretch(1);
     layout->addWidget(left);
 
@@ -898,6 +906,12 @@ void SmartCncUi::setDetectedZ(const QString &text)
 {
     if (QLabel *label = findChild<QLabel *>("lblDetectedZ"))
         label->setText("Detected Z: " + text);
+}
+
+void SmartCncUi::setProbeContact(bool active)
+{
+    if (QLabel *indicator = findChild<QLabel *>("lblProbeContact"))
+        indicator->setVisible(active);
 }
 
 QListWidget *SmartCncUi::recentFilesList() const { return findChild<QListWidget *>("recentFilesList"); }

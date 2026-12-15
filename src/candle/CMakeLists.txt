@@ -11,6 +11,17 @@ execute_process(
 configure_file(versionconfig.h.in versionconfig.h)
 include_directories(${CMAKE_CURRENT_BINARY_DIR})
 
+# Generate platform icons from the official MakeDIY logo before Qt compiles resources.
+find_package(PythonInterp 3 REQUIRED)
+execute_process(
+    COMMAND "${PYTHON_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/scripts/generate_brand_assets.py"
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    RESULT_VARIABLE MAKEDIY_ICON_GENERATION_RESULT
+)
+if(NOT MAKEDIY_ICON_GENERATION_RESULT EQUAL 0)
+    message(FATAL_ERROR "MakeDIY icon generation failed. Install Pillow with: python -m pip install Pillow")
+endif()
+
 find_package(Qt5 COMPONENTS Core Widgets OpenGL SerialPort Script ScriptTools LinguistTools Network WebSockets Help REQUIRED)
 
 if(WIN32)

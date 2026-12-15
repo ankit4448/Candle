@@ -222,7 +222,7 @@ void frmMain::initSmartUi()
         addRecentFile(path);
         updateRecentFilesMenu();
         loadFile(path);
-        showSmartPage(3);
+        showSmartPage(1);
         updateSmartUi();
     };
 
@@ -249,7 +249,7 @@ void frmMain::initSmartUi()
         addRecentFile(fileName);
         updateRecentFilesMenu();
         loadFile(fileName);
-        showSmartPage(3);
+        showSmartPage(1);
         updateSmartUi();
     });
 

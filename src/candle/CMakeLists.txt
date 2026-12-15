@@ -31,43 +31,43 @@ qt5_add_resources(RSC_FILES
 qt5_add_translation(QM_FILES ${TS_FILES})
 
 if(WIN32)
-    add_executable(candle ${SRC_FILES} ${RSC_FILES} ${QM_FILES} icon.rc)
-    target_link_libraries(candle PRIVATE Qt5::WinExtras)
-    set_target_properties(candle PROPERTIES WIN32_EXECUTABLE ON)
+    add_executable(MakeDIY ${SRC_FILES} ${RSC_FILES} ${QM_FILES} icon.rc)
+    target_link_libraries(MakeDIY PRIVATE Qt5::WinExtras)
+    set_target_properties(MakeDIY PROPERTIES WIN32_EXECUTABLE ON)
 elseif(APPLE)
     set(APP_ICON_MACOS "${CMAKE_SOURCE_DIR}/src/candle/images/candle.icns")
     set_source_files_properties(${APP_ICON_MACOS} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
-    add_executable(candle ${SRC_FILES} ${RSC_FILES} ${QM_FILES} ${APP_ICON_MACOS} icon.rc)
-    set_target_properties(candle PROPERTIES
+    add_executable(MakeDIY ${SRC_FILES} ${RSC_FILES} ${QM_FILES} ${APP_ICON_MACOS} icon.rc)
+    set_target_properties(MakeDIY PROPERTIES
         INSTALL_RPATH "@executable_path/../Frameworks"
         MACOSX_BUNDLE TRUE
-        MACOSX_BUNDLE_BUNDLE_NAME "Candle"
+        MACOSX_BUNDLE_BUNDLE_NAME "MakeDIY"
         MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/deploy/mac/Info.plist.in"
     )
 elseif(UNIX)
-    add_executable(candle ${SRC_FILES} ${RSC_FILES} ${QM_FILES} icon.rc)
-    set_target_properties(candle PROPERTIES INSTALL_RPATH "$ORIGIN/lib")
+    add_executable(MakeDIY ${SRC_FILES} ${RSC_FILES} ${QM_FILES} icon.rc)
+    set_target_properties(MakeDIY PROPERTIES INSTALL_RPATH "$ORIGIN/lib")
 endif()
 
-target_include_directories(candle PRIVATE . ../customwidgets)
+target_include_directories(MakeDIY PRIVATE . ../customwidgets)
 
-target_compile_definitions(candle PRIVATE
+target_compile_definitions(MakeDIY PRIVATE
         _USE_MATH_DEFINES
         QT_NO_DEBUG
 )
 
-target_link_libraries(candle PRIVATE customwidgets Qt5::Core Qt5::Widgets Qt5::OpenGL Qt5::SerialPort Qt5::Script Qt5::ScriptTools Qt5::Network Qt5::WebSockets Qt5::Help)
+target_link_libraries(MakeDIY PRIVATE customwidgets Qt5::Core Qt5::Widgets Qt5::OpenGL Qt5::SerialPort Qt5::Script Qt5::ScriptTools Qt5::Network Qt5::WebSockets Qt5::Help)
 
 # Main executable
 if(APPLE)
-    install(TARGETS candle BUNDLE DESTINATION .)
+    install(TARGETS MakeDIY BUNDLE DESTINATION .)
 else()
-    install(TARGETS candle RUNTIME DESTINATION .)
+    install(TARGETS MakeDIY RUNTIME DESTINATION .)
 endif()
 
 # Translations
 if(APPLE)
-    set(TRANSLATIONS_DESTINATION "Candle.app/Contents/MacOS/translations")
+    set(TRANSLATIONS_DESTINATION "MakeDIY.app/Contents/MacOS/translations")
 else()
     set(TRANSLATIONS_DESTINATION "translations")
 endif()
@@ -109,7 +109,7 @@ foreach(LANG ${QT_LANGUAGES})
 endforeach()
 
 if(APPLE)
-    set(GENERAL_DESTINATION "Candle.app/Contents/MacOS")
+    set(GENERAL_DESTINATION "MakeDIY.app/Contents/MacOS")
 else()
     set(GENERAL_DESTINATION ".")
 endif()
@@ -137,7 +137,7 @@ add_custom_target(
 )
 
 # Install
-# Candle plugins
+# MakeDIY plugins
 install(DIRECTORY ${CMAKE_SOURCE_DIR}/src/candleplugins
     DESTINATION ${GENERAL_DESTINATION}
     FILES_MATCHING
@@ -166,17 +166,17 @@ if(APPLE)
     )
 
     install(DIRECTORY ${QT_PLUGINS_DIR}/sqldrivers
-        DESTINATION Candle.app/Contents/PlugIns
+        DESTINATION MakeDIY.app/Contents/PlugIns
         FILES_MATCHING PATTERN "*.dylib"
     )
 
     install(DIRECTORY "${QT_PLUGINS_DIR}/mediaservice/"
-        DESTINATION Candle.app/Contents/PlugIns/mediaservice
+        DESTINATION MakeDIY.app/Contents/PlugIns/mediaservice
         FILES_MATCHING PATTERN "*.dylib"
     )
 
     find_library(SQLITE3_LIB sqlite3)
     if(SQLITE3_LIB)
-        install(FILES ${SQLITE3_LIB} DESTINATION Candle.app/Contents/Frameworks)
+        install(FILES ${SQLITE3_LIB} DESTINATION MakeDIY.app/Contents/Frameworks)
     endif()
 endif()

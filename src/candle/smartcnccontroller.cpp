@@ -113,7 +113,7 @@ static bool showSmartNumericKeypad(QWidget *parent, const QString &title,
         typed = true;
     });
     QObject::connect(enter, &QPushButton::clicked, &dialog,
-                     [display, &dialog, selectedValue, minimum, maximum] {
+                     [display, &dialog, selectedValue, decimals, minimum, maximum] {
         bool ok = false;
         const double value = display->text().toDouble(&ok);
         if (!ok || !qIsFinite(value) || value < minimum || value > maximum) {
@@ -1180,8 +1180,8 @@ void frmMain::updateSmartUi()
         if (qIsFinite(lower.x()) && qIsFinite(lower.y()) &&
             qIsFinite(upper.x()) && qIsFinite(upper.y())) {
             sizeText = QString("%1 x %2 mm")
-                .arg(qMax(0.0, upper.x() - lower.x()), 0, 'f', 1)
-                .arg(qMax(0.0, upper.y() - lower.y()), 0, 'f', 1);
+                .arg(qMax(0.0f, upper.x() - lower.x()), 0, 'f', 1)
+                .arg(qMax(0.0f, upper.y() - lower.y()), 0, 'f', 1);
         }
     }
     m_smartUi->setJobMetadata(

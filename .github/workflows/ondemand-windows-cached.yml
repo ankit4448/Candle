@@ -1,4 +1,4 @@
-name: Nightly / Windows (x64) - ondemand
+name: MakeDIY / Windows (x64) - on-demand
 
 on:
   workflow_dispatch:
@@ -65,10 +65,10 @@ jobs:
         key: cmake-${{ runner.os }}-${{ env.BUILD_TYPE }}-${{ github.sha }}
 
     - name: Configure CMake
-      run: cmake -B ${{github.workspace}}/build -DCMAKE_INSTALL_PREFIX=${{github.workspace}}/build/Candle -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DCMAKE_TOOLCHAIN_FILE=${{github.workspace}}/vcpkg/scripts/buildsystems/vcpkg.cmake
+      run: cmake -B ${{github.workspace}}/build -DCMAKE_INSTALL_PREFIX=${{github.workspace}}/build/MakeDIY -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DCMAKE_TOOLCHAIN_FILE=${{github.workspace}}/vcpkg/scripts/buildsystems/vcpkg.cmake
 
     # Save dependency packages immediately after successful configuration.
-    # This preserves the expensive vcpkg/Qt build even if Candle source compilation fails.
+    # This preserves the expensive vcpkg/Qt build even if MakeDIY source compilation fails.
     - name: Save vcpkg dependency cache
       if: steps.cache-vcpkg-packages.outputs.cache-hit != 'true'
       uses: actions/cache/save@v4
@@ -89,10 +89,10 @@ jobs:
 
     - name: Create archive
       run: |
-        Compress-Archive -Path ${{github.workspace}}/build/Candle -DestinationPath candle.zip
+        Compress-Archive -Path ${{github.workspace}}/build/Candle -DestinationPath MakeDIY-Windows.zip
 
     - name: Upload artifact
       uses: actions/upload-artifact@v4
       with:
-        name: Candle-${{ github.sha }}
-        path: ${{github.workspace}}/candle.zip
+        name: MakeDIY-${{ github.sha }}
+        path: ${{github.workspace}}/MakeDIY-Windows.zip

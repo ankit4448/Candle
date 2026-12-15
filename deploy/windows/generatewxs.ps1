@@ -1,11 +1,11 @@
 param(
     [Parameter(Mandatory)][string]$SourceDir,
     [Parameter(Mandatory)][string]$WxsOut,
-    [string]$ProductName    = "Candle",
-    [string]$Manufacturer   = "Denvi",
+    [string]$ProductName    = "MakeDIY",
+    [string]$Manufacturer   = "MakeDIY",
     [string]$UpgradeCode    = "A53DFAC8-5BB4-40C0-9C29-BB5D640D9968",
-    [string]$StartMenuName  = "Candle",
-    [string]$IconFile       = "..\..\src\candle\images\candle.ico"
+    [string]$StartMenuName  = "MakeDIY",
+    [string]$IconFile       = "..\..\src\candle\images\MakeDIY.ico"
 )
 
 $SourceDir = $SourceDir.TrimEnd('\','/')
@@ -56,7 +56,7 @@ foreach ($file in $files) {
     $compId = "cmp_" + ($relFile -replace '[\-\\/\.]','_')
     $fileId = "fil_" + ($relFile -replace '[\-\\/\.]','_')
     $guid   = New-Guid
-    $relSource = "..\..\build\Candle\" + ($relFile -replace '/','\')
+    $relSource = "..\..\build\MakeDIY\" + ($relFile -replace '/','\')
 
     $comps += @"
       <Component Id="$compId" Directory="$($dirs[$relDir])" Guid="$guid">
@@ -129,18 +129,18 @@ $dirXml
     <Property Id="ARPPRODUCTICON" Value="AppIcon" />
 
     <Component Id="StartMenuShortcut" Guid="$shortcutGuid">
-      <Shortcut Id="StartMenuCandle"
+      <Shortcut Id="StartMenuMakeDIY"
                 Directory="AppMenuFolder"
-                Name="Candle"
-                Description="Candle - G-code sender"
-                Target="[INSTALLFOLDER]candle.exe"
+                Name="MakeDIY"
+                Description="MakeDIY - Smart PCB CNC Controller"
+                Target="[INSTALLFOLDER]MakeDIY.exe"
                 WorkingDirectory="INSTALLFOLDER"
                 Icon="AppIcon" />
     
       <RemoveFolder Id="RemoveAppMenuFolder" Directory="AppMenuFolder" On="uninstall" />
     
       <RegistryValue Root="HKCU"
-                     Key="Software\Denvi\Candle"
+                     Key="Software\MakeDIY\MakeDIY"
                      Name="StartMenuShortcut"
                      Type="integer"
                      Value="1"

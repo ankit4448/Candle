@@ -35,7 +35,7 @@ if(WIN32)
     target_link_libraries(MakeDIY PRIVATE Qt5::WinExtras)
     set_target_properties(MakeDIY PROPERTIES WIN32_EXECUTABLE ON)
 elseif(APPLE)
-    set(APP_ICON_MACOS "${CMAKE_SOURCE_DIR}/src/candle/images/candle.icns")
+    set(APP_ICON_MACOS "${CMAKE_SOURCE_DIR}/src/candle/images/MakeDIY.icns")
     set_source_files_properties(${APP_ICON_MACOS} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
     add_executable(MakeDIY ${SRC_FILES} ${RSC_FILES} ${QM_FILES} ${APP_ICON_MACOS} icon.rc)
     set_target_properties(MakeDIY PROPERTIES

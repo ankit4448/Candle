@@ -1,4 +1,4 @@
-// This file is a part of "Candle" application.
+// This file is a part of the MakeDIY application.
 // Copyright 2015-2021 Hayrullin Denis Ravilevich
 
 #include <QDesktopServices>

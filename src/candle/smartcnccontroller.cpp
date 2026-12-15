@@ -879,6 +879,15 @@ void frmMain::initSmartUi()
         }
 
         const bool hasJob = m_senderState != SenderStopped;
+        const bool machineStateReady = hasJob
+            ? (m_deviceState == DeviceIdle || m_deviceState == DeviceRun ||
+               m_deviceState == DeviceQueue)
+            : (m_deviceState == DeviceIdle);
+        if (!machineStateReady) {
+            QMessageBox::warning(this, tr("Change tool"),
+                tr("Wait for GRBL to report Idle or an active job state before changing the tool."));
+            return;
+        }
         const bool supportedSenderState =
             m_senderState == SenderStopped || m_senderState == SenderTransferring ||
             m_senderState == SenderPausing || m_senderState == SenderPaused ||
@@ -900,12 +909,16 @@ void frmMain::initSmartUi()
             return;
 
         const bool stillHasJob = m_senderState != SenderStopped;
+        const bool stillMachineStateReady = stillHasJob
+            ? (m_deviceState == DeviceIdle || m_deviceState == DeviceRun ||
+               m_deviceState == DeviceQueue)
+            : (m_deviceState == DeviceIdle);
         const bool stillSupportedSenderState =
             m_senderState == SenderStopped || m_senderState == SenderTransferring ||
             m_senderState == SenderPausing || m_senderState == SenderPaused ||
             m_senderState == SenderChangingTool;
         if (!m_currentConnection || !m_currentConnection->isConnected() || m_sdRun ||
-            !stillSupportedSenderState || m_heightMapMode ||
+            !stillSupportedSenderState || !stillMachineStateReady || m_heightMapMode ||
             m_smartMotionSequence != SmartMotionNone || m_smartToolChangePending ||
             m_smartToolChangeReady || m_smartProbeTouchOffPending ||
             m_smartProbeOffsetPending || m_homing || m_aborting || m_reseting ||
@@ -1238,7 +1251,12 @@ void frmMain::updateSmartUi()
             m_deviceState != DeviceDoor2 && m_deviceState != DeviceDoor3 &&
             m_deviceState != DeviceHold0 && m_deviceState != DeviceHold1 &&
             !ui->cmdHold->isChecked();
-        tool->setEnabled(connected && grblNotHeld && senderCanPause && !controllerSequenceBusy && !m_heightMapMode &&
+        const bool machineStateReady = m_senderState == SenderStopped
+            ? machineIdle
+            : (m_deviceState == DeviceIdle || m_deviceState == DeviceRun ||
+               m_deviceState == DeviceQueue);
+        tool->setEnabled(connected && grblNotHeld && machineStateReady &&
+                         senderCanPause && !controllerSequenceBusy && !m_heightMapMode &&
                          m_smartMotionSequence == SmartMotionNone &&
                          !m_smartToolChangePending && !m_smartToolChangeReady &&
                          !m_smartProbeTouchOffPending && !m_smartProbeOffsetPending && !m_sdRun);

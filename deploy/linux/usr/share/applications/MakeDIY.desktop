@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=MakeDIY
+Exec=env QT_QPA_PLATFORM=xcb /usr/bin/MakeDIY
+Icon=/usr/share/pixmaps/MakeDIY.ico
+Type=Application
+Categories=Electronics;Engineering;

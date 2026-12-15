@@ -14,11 +14,11 @@
    <bool>true</bool>
   </property>
   <property name="windowTitle">
-   <string>Candle</string>
+   <string>MakeDIY</string>
   </property>
   <property name="windowIcon">
    <iconset resource="images.qrc">
-    <normaloff>:/images/candle_256.png</normaloff>:/images/candle_256.png</iconset>
+    <normaloff>:/images/MakeDIY_MD.png</normaloff>:/images/MakeDIY_MD.png</iconset>
   </property>
   <property name="styleSheet">
    <string notr="true">#fraProgram QToolButton {

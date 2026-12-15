@@ -78,7 +78,7 @@ static QIcon makeSmartIcon(const QString &name, const QColor &color)
             painter.drawLine(a, b);
         }
     } else if (name == "power") {
-        painter.drawArc(QRectF(11, 11, 42, 42), 45 * 16, 270 * 16);
+        painter.drawEllipse(QRectF(9, 9, 46, 46));
         painter.drawLine(32, 5, 32, 30);
     }
 
@@ -198,7 +198,7 @@ void SmartCncUi::buildHeader(QVBoxLayout *root)
     power->setFixedSize(56, 52);
     power->setToolTip("Exit controller");
     power->setIcon(makeSmartIcon("power", Qt::white));
-    power->setIconSize(QSize(28, 28));
+    power->setIconSize(QSize(36, 36));
     power->setStyleSheet("font-size:27px; padding:0;");
     layout->addWidget(power);
 

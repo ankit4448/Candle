@@ -494,6 +494,7 @@ private:
     void initSmartUi();
     void showSmartPage(int page);
     void updateSmartUi();
+    bool smartJogMotionAllowed() const;
     bool smartExitBlocked(QString *reason = nullptr) const;
     void initDrawers();
     void initProgramTable();

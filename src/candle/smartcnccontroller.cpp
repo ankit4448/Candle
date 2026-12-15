@@ -128,6 +128,33 @@ static bool showSmartNumericKeypad(QWidget *parent, const QString &title,
     return dialog.exec() == QDialog::Accepted;
 }
 
+bool frmMain::smartJogMotionAllowed() const
+{
+    const bool connected = m_currentConnection && m_currentConnection->isConnected();
+    const bool grblCanJog = m_deviceState == DeviceIdle || m_deviceState == DeviceJog;
+    if (!connected || !grblCanJog || m_senderState != SenderStopped || m_sdRun ||
+        ui->cmdHold->isChecked() || m_homing || m_aborting || m_reseting ||
+        m_heightMapMode || m_smartMotionSequence != SmartMotionNone ||
+        m_smartToolChangePending || m_smartToolChangeReady ||
+        m_smartProbeTouchOffPending || m_smartProbeOffsetPending) {
+        return false;
+    }
+
+    // GRBL 1.1 accepts consecutive $J commands while already in Jog state.
+    // Keep this control available while only jog commands are outstanding,
+    // but do not mix normal G-code commands into an active jog sequence.
+    for (const CommandAttributes &pending : m_commands) {
+        if (!pending.command.trimmed().startsWith("$J=", Qt::CaseInsensitive))
+            return false;
+    }
+    for (const CommandQueue &pending : m_queue) {
+        if (!pending.command.trimmed().startsWith("$J=", Qt::CaseInsensitive))
+            return false;
+    }
+
+    return true;
+}
+
 void frmMain::initSmartUi()
 {
     if (m_smartUi) return;
@@ -314,8 +341,8 @@ void frmMain::initSmartUi()
             m_smartUi->setNumericValue("btnJogFeed", selected);
     });
 
-    auto sendSmartJog = [this, jogFeed, smartManualMotionAllowed](double dx, double dy, double dz) {
-        if (!smartManualMotionAllowed())
+    auto sendSmartJog = [this, jogFeed](double dx, double dy, double dz) {
+        if (!smartJogMotionAllowed())
             return;
         if (!jogFeed)
             return;
@@ -1210,6 +1237,7 @@ void frmMain::updateSmartUi()
         probePercent);
 
     const bool machineIdle = connected && m_deviceState == DeviceIdle;
+    const bool jogMotionAllowed = smartJogMotionAllowed();
     const bool controllerSequenceBusy = m_homing || m_aborting || m_reseting;
     const bool smartSequenceBusy =
         m_smartMotionSequence != SmartMotionNone ||
@@ -1297,7 +1325,7 @@ void frmMain::updateSmartUi()
     for (const QString &name : jogNames) {
         if (name == "btnJogStop") continue;
         if (QPushButton *button = m_smartUi->button(name))
-            button->setEnabled(manualMotionAllowed);
+            button->setEnabled(jogMotionAllowed);
     }
     if (QPushButton *stopJog = m_smartUi->button("btnJogStop"))
         stopJog->setEnabled(connected && !m_sdRun && !controllerSequenceBusy && !m_heightMapMode &&
@@ -1313,10 +1341,10 @@ void frmMain::updateSmartUi()
     };
     for (const QString &name : stepButtons) {
         if (QPushButton *step = m_smartUi->button(name))
-            step->setEnabled(manualMotionAllowed);
+            step->setEnabled(jogMotionAllowed);
     }
     if (QPushButton *feed = m_smartUi->button("btnJogFeed"))
-        feed->setEnabled(manualMotionAllowed);
+        feed->setEnabled(jogMotionAllowed);
     if (QPushButton *softStop = m_smartUi->button("btnEmergencyStop"))
         softStop->setEnabled(connected);
 

@@ -30,6 +30,7 @@ public:
     double numericValue(const QString &objectName) const;
     void setNumericValue(const QString &objectName, double value);
     void setDetectedZ(const QString &text);
+    void setProbeContact(bool active);
     QListWidget *recentFilesList() const;
 
     void showPage(int page);

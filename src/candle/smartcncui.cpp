@@ -517,7 +517,7 @@ QWidget *SmartCncUi::buildProbePage()
         button->setStyleSheet("text-align:left; padding:0;");
 
         QHBoxLayout *buttonLayout = new QHBoxLayout(button);
-        buttonLayout->setContentsMargins(12, 4, 12, 4);
+        buttonLayout->setContentsMargins(16, 0, 16, 0);
         buttonLayout->setSpacing(8);
 
         QLabel *title = new QLabel(caption, button);
@@ -525,7 +525,7 @@ QWidget *SmartCncUi::buildProbePage()
         title->setProperty("muted", true);
         title->setMinimumWidth(0);
         title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-        title->setStyleSheet("font-size:14px; font-weight:400;");
+        title->setStyleSheet("font-size:15px; font-weight:400;");
         buttonLayout->addWidget(title, 1);
 
         QLabel *number = new QLabel(QString::number(value, 'f', decimals), button);
@@ -533,7 +533,7 @@ QWidget *SmartCncUi::buildProbePage()
         number->setObjectName(name + "Value");
         number->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
         number->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
-        number->setStyleSheet("font:700 23px 'Consolas','Courier New',monospace;");
+        number->setStyleSheet("font:700 24px 'Consolas','Courier New',monospace;");
         buttonLayout->addWidget(number);
         return button;
     };

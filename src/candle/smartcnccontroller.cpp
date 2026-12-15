@@ -620,10 +620,15 @@ void frmMain::initSmartUi()
         if (!qIsFinite(plate) || plate <= 0.0 || !qIsFinite(feed) || feed <= 0.0)
             return;
 
+        const double fineFeed = qMax(1.0, feed / 10.0);
         const QString confirmText = tr(
-            "Probe Z down by up to 10 mm at %1 mm/min?\n"
-            "Place the %2 mm probe plate on the PCB and attach the probe clip.")
-            .arg(feed, 0, 'f', 0).arg(plate, 0, 'f', 2);
+            "Probe Z down by up to 10 mm at %1 mm/min.\n"
+            "After first contact, Z retracts 1 mm and performs a slow confirmation touch "
+            "at %2 mm/min, then retracts another 1 mm.\n"
+            "Place the %3 mm probe plate on the PCB and attach the probe clip.")
+            .arg(feed, 0, 'f', 0)
+            .arg(fineFeed, 0, 'f', 1)
+            .arg(plate, 0, 'f', 2);
         if (QMessageBox::question(this, tr("Confirm Z touch-off"), confirmText,
                                   QMessageBox::Yes | QMessageBox::No,
                                   QMessageBox::No) != QMessageBox::Yes)
@@ -645,6 +650,8 @@ void frmMain::initSmartUi()
 
         storeParserState();
         m_smartProbePlateThickness = plate;
+        m_smartProbeFineFeed = fineFeed;
+        m_smartProbeTouchOffStage = SmartProbeTouchOffFast;
         m_smartProbeTouchOffPending = true;
         m_smartToolChangeProbed = false;
         m_smartUi->setDetectedZ(tr("probing..."));

@@ -206,6 +206,8 @@ void frmMain::initVariables()
     m_currentConnection = nullptr;
     m_smartUi = nullptr;
     m_smartProbeTouchOffPending = false;
+    m_smartProbeTouchOffStage = SmartProbeTouchOffNone;
+    m_smartProbeFineFeed = 0.0;
     m_smartProbeOffsetPending = false;
     m_smartProbeOffsetCompletionCommand.clear();
     m_smartProbePlateThickness = 0.0;
@@ -1993,6 +1995,8 @@ void frmMain::onConnectionDataReceived(QString data)
     if (m_smartProbeTouchOffPending &&
         data.contains("ALARM: Probe fail", Qt::CaseInsensitive)) {
         m_smartProbeTouchOffPending = false;
+        m_smartProbeTouchOffStage = SmartProbeTouchOffNone;
+        m_smartProbeFineFeed = 0.0;
         if (m_smartUi)
             m_smartUi->setDetectedZ(tr("probe failed - check clip"));
         if (m_smartToolChangeReady) {
@@ -2007,6 +2011,8 @@ void frmMain::onConnectionDataReceived(QString data)
     } else if ((m_smartProbeTouchOffPending || m_smartProbeOffsetPending) &&
                dataIsReset(data)) {
         m_smartProbeTouchOffPending = false;
+        m_smartProbeTouchOffStage = SmartProbeTouchOffNone;
+        m_smartProbeFineFeed = 0.0;
         m_smartProbeOffsetPending = false;
         m_smartProbeOffsetCompletionCommand.clear();
         if (m_smartUi)
@@ -2417,6 +2423,22 @@ void frmMain::onConnectionDataReceived(QString data)
 
                 QString uncomment = GcodePreprocessorUtils::removeComment(ca.command).toUpper();
 
+                if (m_smartProbeTouchOffPending &&
+                    response.contains("error", Qt::CaseInsensitive)) {
+                    m_smartProbeTouchOffPending = false;
+                    m_smartProbeTouchOffStage = SmartProbeTouchOffNone;
+                    m_smartProbeFineFeed = 0.0;
+                    m_smartToolChangeProbed = false;
+                    if (m_smartUi)
+                        m_smartUi->setDetectedZ(tr("probe failed - controller error"));
+                    if (m_smartToolChangeReady && m_smartUi)
+                        m_smartUi->updateToolChangeDialog(
+                            m_smartToolChangeHasJob,
+                            tr("Probe sequence failed. Check the probe clip and try again."),
+                            false);
+                    updateSmartUi();
+                }
+
                 if (m_smartProbeOffsetPending) {
                     const bool offsetComplete =
                         ca.command.trimmed().compare(
@@ -2564,49 +2586,79 @@ void frmMain::onConnectionDataReceived(QString data)
 
                         if (m_smartProbeTouchOffPending) {
                             if (probeSuccess && qIsFinite(probeZ)) {
-                                // The touch-off command explicitly switched GRBL to G21,
-                                // so its PRB result is already in millimetres.
+                                if (m_smartProbeTouchOffStage == SmartProbeTouchOffFast) {
+                                    // First contact is only a fast locating pass.
+                                    // Retract 1 mm, then confirm the surface at 10% feed.
+                                    m_smartProbeTouchOffStage = SmartProbeTouchOffFine;
+                                    if (m_smartUi)
+                                        m_smartUi->setDetectedZ(tr("first contact - slow pass..."));
+                                    if (m_smartToolChangeReady && m_smartUi)
+                                        m_smartUi->updateToolChangeDialog(
+                                            m_smartToolChangeHasJob,
+                                            tr("First contact found. Retracting 1 mm for the slow confirmation touch..."),
+                                            false);
+
+                                    QStringList confirmationCommands;
+                                    confirmationCommands << "G21G91G0Z1"
+                                        << QString("G21G91G94G38.2Z-2F%1")
+                                               .arg(m_smartProbeFineFeed, 0, 'f', 1);
+                                    sendCommands(confirmationCommands.join("\n"), -1);
+                                } else if (m_smartProbeTouchOffStage == SmartProbeTouchOffFine) {
+                                    // The second PRB reading is the precision contact point.
+                                    if (m_smartUi)
+                                        m_smartUi->setDetectedZ(
+                                            QString("%1 mm").arg(probeZ, 0, 'f', 3));
+
+                                    // Set the work offset at the contact point, then retract
+                                    // 1 mm. The resulting WPos therefore stays plate thickness
+                                    // + 1 mm above the PCB after the plate is removed.
+                                    const QString setWorkZ = QString("G21G90G92Z%1")
+                                        .arg(m_smartProbePlateThickness, 0, 'f', 3);
+                                    QStringList offsetCommands;
+                                    offsetCommands << setWorkZ
+                                                   << "G21G91G0Z1"
+                                                   << (m_settings->units() ? "G20" : "G21");
+                                    if (!m_storedParserStatus.trimmed().isEmpty())
+                                        offsetCommands << m_storedParserStatus.trimmed();
+
+                                    m_smartProbeTouchOffPending = false;
+                                    m_smartProbeTouchOffStage = SmartProbeTouchOffNone;
+                                    m_smartProbeFineFeed = 0.0;
+                                    m_smartProbeOffsetPending = true;
+                                    m_smartProbeOffsetCompletionCommand = offsetCommands.last();
+                                    if (m_smartToolChangeReady && m_smartUi)
+                                        m_smartUi->updateToolChangeDialog(
+                                            m_smartToolChangeHasJob,
+                                            tr("Fine contact confirmed. Retracting 1 mm and applying Z offset..."),
+                                            false);
+                                    sendCommands(offsetCommands.join("\n"), -1);
+                                } else {
+                                    m_smartProbeTouchOffPending = false;
+                                    m_smartProbeTouchOffStage = SmartProbeTouchOffNone;
+                                    m_smartProbeFineFeed = 0.0;
+                                    if (m_smartUi)
+                                        m_smartUi->setDetectedZ(tr("probe sequence state error"));
+                                }
+                            } else {
+                                m_smartProbeTouchOffPending = false;
+                                m_smartProbeTouchOffStage = SmartProbeTouchOffNone;
+                                m_smartProbeFineFeed = 0.0;
+                                m_smartToolChangeProbed = false;
                                 if (m_smartUi)
-                                    m_smartUi->setDetectedZ(
-                                        QString("%1 mm").arg(probeZ, 0, 'f', 3));
-
-                                // The plate top is the probe contact point; assigning its
-                                // thickness as the work Z makes the PCB surface Z=0 after
-                                // the plate is removed.
-                                const QString setWorkZ = QString("G21G90G92Z%1")
-                                    .arg(m_smartProbePlateThickness, 0, 'f', 3);
-                                QStringList offsetCommands;
-                                offsetCommands << setWorkZ
-                                               << (m_settings->units() ? "G20" : "G21");
-                                if (!m_storedParserStatus.trimmed().isEmpty())
-                                    offsetCommands << m_storedParserStatus.trimmed();
-
-                                m_smartProbeOffsetPending = true;
-                                m_smartProbeOffsetCompletionCommand = offsetCommands.last();
+                                    m_smartUi->setDetectedZ(tr("probe failed - check clip"));
                                 if (m_smartToolChangeReady && m_smartUi)
                                     m_smartUi->updateToolChangeDialog(
                                         m_smartToolChangeHasJob,
-                                        tr("Probe contact found. Applying Z offset..."),
+                                        tr("Probe failed. Check the clip and try again."),
                                         false);
-                                sendCommands(offsetCommands.join("\n"), -1);
-                            } else {
-                                if (m_smartUi)
-                                    m_smartUi->setDetectedZ(tr("probe failed"));
-                                if (m_smartToolChangeReady) {
-                                    m_smartToolChangeProbed = false;
-                                    if (m_smartUi)
-                                        m_smartUi->updateToolChangeDialog(
-                                            m_smartToolChangeHasJob,
-                                            tr("Probe failed. Check the clip and try again."),
-                                            false);
-                                }
                             }
 
-                            m_smartProbeTouchOffPending = false;
                             updateSmartUi();
                         }
                     } else if (m_smartProbeTouchOffPending) {
                         m_smartProbeTouchOffPending = false;
+                        m_smartProbeTouchOffStage = SmartProbeTouchOffNone;
+                        m_smartProbeFineFeed = 0.0;
                         if (m_smartUi)
                             m_smartUi->setDetectedZ(tr("no probe result"));
                         if (m_smartToolChangeReady) {
@@ -4732,6 +4784,8 @@ void frmMain::grblReset()
     const bool smartProbeWasPending =
         m_smartProbeTouchOffPending || m_smartProbeOffsetPending;
     m_smartProbeTouchOffPending = false;
+    m_smartProbeTouchOffStage = SmartProbeTouchOffNone;
+    m_smartProbeFineFeed = 0.0;
     m_smartProbeOffsetPending = false;
     m_smartProbeOffsetCompletionCommand.clear();
     m_smartMotionSequence = SmartMotionNone;

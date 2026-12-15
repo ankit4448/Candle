@@ -106,7 +106,7 @@ QComboBox, QDoubleSpinBox, QSpinBox { background:#ffffff; color:#111827; border:
 QListWidget, QTableView { background:#ffffff; color:#111827; border:1px solid #c3ccd8; border-radius:10px; alternate-background-color:#f5f7fa; font-size:16px; }
 QProgressBar { background:#eef1f6; border:0; border-radius:7px; min-height:13px; text-align:center; color:#111827; }
 QProgressBar::chunk { background:#1d4ed8; border-radius:7px; }
-)");
+)";
 
 static const char *kDarkStyle = R"(
 QWidget#smartCncRoot { background:#0f172a; color:#f8fafc; font-family:'Segoe UI',Arial,sans-serif; }
@@ -128,7 +128,7 @@ QComboBox, QDoubleSpinBox, QSpinBox { background:#1e293b; color:#f8fafc; border:
 QListWidget, QTableView { background:#1e293b; color:#f8fafc; border:1px solid #3b4a61; border-radius:10px; alternate-background-color:#273449; font-size:16px; }
 QProgressBar { background:#273449; border:0; border-radius:7px; min-height:13px; text-align:center; color:#f8fafc; }
 QProgressBar::chunk { background:#22d3ee; border-radius:7px; }
-)");
+)";
 
 SmartCncUi::SmartCncUi(QWidget *parent)
     : QWidget(parent),

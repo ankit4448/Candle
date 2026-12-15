@@ -940,7 +940,7 @@ void frmMain::initSmartUi()
 
         const double sizeX = upper.x() - lower.x();
         const double sizeY = upper.y() - lower.y();
-        const double safeZ = qMax(30.0, toMetric(ui->txtWPosZ->value()));
+        const double safeZ = qMax(10.0, toMetric(ui->txtWPosZ->value()));
         const QString confirmText = tr(
             "Check the loaded job outline (%1 x %2 mm)?\n"
             "The spindle will turn off, Z will lift to %3 mm or higher, "

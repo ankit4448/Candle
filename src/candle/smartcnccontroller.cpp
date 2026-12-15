@@ -610,6 +610,7 @@ void frmMain::initSmartUi()
                !m_smartToolChangeReady && m_smartMotionSequence == SmartMotionNone);
         if (!m_currentConnection || !m_currentConnection->isConnected() ||
             !stillAllowed || m_smartMotionSequence != SmartMotionNone ||
+            m_homing || m_aborting || m_reseting ||
             m_sdRun || m_heightMapMode || m_deviceState != DeviceIdle ||
             !m_commands.isEmpty() || !m_queue.isEmpty() ||
             m_smartProbeTouchOffPending || m_smartProbeOffsetPending)
@@ -1261,7 +1262,7 @@ void frmMain::updateSmartUi()
             m_deviceState != DeviceHold0 && m_deviceState != DeviceHold1 &&
             !ui->cmdHold->isChecked();
         const bool machineStateReady = m_senderState == SenderStopped
-            ? machineIdle
+            ? (machineIdle && m_commands.isEmpty() && m_queue.isEmpty())
             : (m_deviceState == DeviceIdle || m_deviceState == DeviceRun ||
                m_deviceState == DeviceQueue);
         tool->setEnabled(connected && grblNotHeld && machineStateReady &&
@@ -1322,7 +1323,7 @@ void frmMain::updateSmartUi()
     if (QPushButton *probeStart = m_smartUi->button("btnProbeStart"))
         probeStart->setEnabled(manualMotionAllowed && lineCount > 0);
     const bool canEditProbe = m_senderState == SenderStopped && !m_sdRun &&
-        !m_heightMapMode && !smartSequenceBusy;
+        !controllerSequenceBusy && !m_heightMapMode && !smartSequenceBusy;
     const QStringList probeFields = {
         "btnProbePlate", "btnProbeSizeX", "btnProbeSizeY", "btnProbePointsX",
         "btnProbePointsY", "btnProbeZTop", "btnProbeZBottom", "btnProbeFeed"

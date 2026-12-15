@@ -486,8 +486,52 @@ void frmMain::timerEvent(QTimerEvent *te)
     }
 }
 
+bool frmMain::smartExitBlocked(QString *reason) const
+{
+    const bool connected = m_currentConnection && m_currentConnection->isConnected();
+
+    if (m_senderState != SenderStopped || m_sdRun) {
+        if (reason) *reason = tr("Stop the active G-code or SD job and wait for the sender to stop.");
+        return true;
+    }
+
+    if (connected && m_deviceState != DeviceIdle) {
+        if (reason) *reason = tr("Wait until the GRBL machine status is Idle.");
+        return true;
+    }
+
+    if (m_homing || m_aborting || m_reseting) {
+        if (reason) *reason = tr("A homing, abort, or reset operation is still in progress.");
+        return true;
+    }
+
+    if (m_heightMapMode || m_smartProbeTouchOffPending || m_smartProbeOffsetPending) {
+        if (reason) *reason = tr("Finish or cancel the active probing operation first.");
+        return true;
+    }
+
+    if (m_smartMotionSequence != SmartMotionNone ||
+        m_smartToolChangePending || m_smartToolChangeReady ||
+        m_smartToolChangeProbed || m_smartToolChangeHasJob) {
+        if (reason) *reason = tr("Finish the active area-check or tool-change sequence first.");
+        return true;
+    }
+
+    if (reason) reason->clear();
+    return false;
+}
+
 void frmMain::closeEvent(QCloseEvent *ce)
 {
+    QString exitReason;
+    if (smartExitBlocked(&exitReason)) {
+        QMessageBox::warning(this, windowTitle(),
+            tr("The controller cannot close while an operation is active. %1")
+                .arg(exitReason));
+        ce->ignore();
+        return;
+    }
+
     bool mode = m_heightMapMode;
     m_heightMapMode = false;
 
@@ -497,17 +541,8 @@ void frmMain::closeEvent(QCloseEvent *ce)
         return;
     }
 
-    if ((m_senderState != SenderStopped) &&
-        QMessageBox::warning(this, this->windowTitle(), tr("File sending in progress. Terminate and exit?"),
-        QMessageBox::Yes | QMessageBox::No) == QMessageBox::No)
-    {
-        ce->ignore();
-        m_heightMapMode = mode;
-        return;
-    }
-
     m_timerConnection.stop();
-    if (m_currentConnection->isConnected())
+    if (m_currentConnection && m_currentConnection->isConnected())
         m_currentConnection->disconnect();
 
     if (m_queue.length() > 0) {

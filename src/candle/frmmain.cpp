@@ -2035,6 +2035,14 @@ void frmMain::onConnectionDataReceived(QString data)
 
         m_statusReceived = true;
 
+        // GRBL 1.1 reports active probe contact as Pn:P.
+        // A missing Pn field means no probe input is currently active.
+        static QRegExp probePins("Pn:([^|^>]*)");
+        const bool probeContact = probePins.indexIn(data) != -1 &&
+                                  probePins.cap(1).contains("P");
+        if (m_smartUi)
+            m_smartUi->setProbeContact(probeContact);
+
         // Update machine coordinates
         static QRegExp mpx("MPos:([^,]*),([^,]*),([^,>|]*)(?:,([^,|]*))*");
         if (mpx.indexIn(data) != -1) {
@@ -2929,6 +2937,8 @@ void frmMain::onConnectionConnected()
 
 void frmMain::onConnectionDisconnected()
 {
+    if (m_smartUi)
+        m_smartUi->setProbeContact(false);
     updateControlsState();
 }
 

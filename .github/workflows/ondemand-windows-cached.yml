@@ -25,6 +25,9 @@ jobs:
       # Checkout the same branch that the workflow is running from
       # (not from branch_name input which defaults to master)
 
+    - name: Install icon generator dependency
+      run: python -m pip install --disable-pip-version-check Pillow
+
     - name: Cache vcpkg repository
       uses: actions/cache@v4
       id: cache-vcpkg-repo

@@ -1,4 +1,4 @@
-name: Release / Windows (x64)
+name: Release / MakeDIY Windows (x64)
 
 on:
   workflow_dispatch:
@@ -43,7 +43,7 @@ jobs:
         ./vcpkg/bootstrap-vcpkg.bat
 
     - name: Configure CMake
-      run: cmake -B ${{github.workspace}}/build -DCMAKE_INSTALL_PREFIX=${{github.workspace}}/build/Candle -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DCMAKE_TOOLCHAIN_FILE=${{github.workspace}}/vcpkg/scripts/buildsystems/vcpkg.cmake
+      run: cmake -B ${{github.workspace}}/build -DCMAKE_INSTALL_PREFIX=${{github.workspace}}/build/MakeDIY -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DCMAKE_TOOLCHAIN_FILE=${{github.workspace}}/vcpkg/scripts/buildsystems/vcpkg.cmake
 
     - name: Build
       run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}} --parallel 4
@@ -70,7 +70,7 @@ jobs:
         foreach ($c in $cultures.Keys) {
           dotnet build ${{github.workspace}}/deploy/windows `
             -p:ProductVersion=$v -p:InstallerCulture=$c `
-            -p:OutputName=candle-$v-$($cultures[$c]) -c Release
+            -p:OutputName=MakeDIY-$v-$($cultures[$c]) -c Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # each build wipes the previous output, so stage it away
           Copy-Item '${{github.workspace}}/deploy/windows/bin/x64/Release/*.msi' $dst
@@ -80,18 +80,18 @@ jobs:
     - name: Upload package
       uses: actions/upload-artifact@v4
       with:
-        name: candle-${{steps.tag.outputs.version}}
+        name: MakeDIY-${{steps.tag.outputs.version}}
         path: ${{github.workspace}}/packages/*.msi
 
     - name: Prepare portable version
       shell: pwsh
       run: |
         New-Item -ItemType Directory -Path ${{github.workspace}}/artifact
-        Copy-Item -Recurse -Path ${{github.workspace}}/build/Candle `
-                  -Destination ${{github.workspace}}/artifact/Candle
+        Copy-Item -Recurse -Path ${{github.workspace}}/build/MakeDIY `
+                  -Destination ${{github.workspace}}/artifact/MakeDIY
 
     - name: Upload portable version
       uses: actions/upload-artifact@v4
       with:
-        name: candle-${{steps.tag.outputs.version}}-portable
+        name: MakeDIY-${{steps.tag.outputs.version}}-portable
         path: ${{github.workspace}}/artifact/*

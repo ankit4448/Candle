@@ -452,7 +452,10 @@ void frmMain::initSmartUi()
                  caption = QString::fromLatin1(field.caption),
                  minimum = field.minimum, maximum = field.maximum,
                  decimals = field.decimals] {
-            if (m_senderState != SenderStopped || m_sdRun)
+            if (m_senderState != SenderStopped || m_sdRun || m_heightMapMode ||
+                m_smartMotionSequence != SmartMotionNone || m_smartToolChangePending ||
+                m_smartToolChangeReady || m_smartProbeTouchOffPending ||
+                m_smartProbeOffsetPending)
                 return;
             double selected = m_smartUi->numericValue(buttonName);
             if (showSmartNumericKeypad(this, caption, selected, decimals,
@@ -918,7 +921,7 @@ void frmMain::initSmartUi()
         if (m_senderState == SenderTransferring && ui->cmdFilePause->isEnabled())
             ui->cmdFilePause->click();
 
-        m_smartUi->showToast(hasJob
+        m_smartUi->showToast(stillHasJob
             ? tr("Pausing job at a safe point before tool change...")
             : tr("Preparing tool-change position..."));
         updateSmartUi();
@@ -1254,6 +1257,7 @@ void frmMain::updateSmartUi()
                             m_senderState == SenderStopped &&
                             m_smartMotionSequence == SmartMotionNone &&
                             !m_smartToolChangePending && !m_smartToolChangeReady &&
+                            !m_smartProbeTouchOffPending && !m_smartProbeOffsetPending &&
                             (m_deviceState == DeviceIdle || m_deviceState == DeviceJog));
     const QStringList stepButtons = {
         "btnStepXY_0.01", "btnStepXY_0.1", "btnStepXY_1",

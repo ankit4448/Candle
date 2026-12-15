@@ -382,17 +382,11 @@ void frmMain::initSmartUi()
         }
     });
     connect(m_smartUi->button("btnPower"), &QPushButton::clicked, this, [this] {
-        const bool connected = m_currentConnection && m_currentConnection->isConnected();
-        const bool machineNotIdle = connected && m_deviceState != DeviceIdle;
-        const bool smartOperationActive =
-            m_heightMapMode || m_smartProbeTouchOffPending || m_smartProbeOffsetPending ||
-            m_smartMotionSequence != SmartMotionNone || m_smartToolChangePending ||
-            m_smartToolChangeReady;
-        if (m_senderState != SenderStopped || m_sdRun || machineNotIdle ||
-            smartOperationActive) {
+        QString exitReason;
+        if (smartExitBlocked(&exitReason)) {
             QMessageBox::warning(this, tr("Cannot exit yet"),
-                tr("The controller cannot close while a job, probe cycle, or machine movement is active. "
-                   "Stop the operation and wait for GRBL Idle first."));
+                tr("The controller cannot close while an operation is active. %1")
+                    .arg(exitReason));
             return;
         }
 

@@ -4545,7 +4545,7 @@ void frmMain::applySettings()
 
 void frmMain::loadPlugins()
 {
-    QString pluginsDir = qApp->applicationDirPath() + "/candleplugins/";
+    QString pluginsDir = qApp->applicationDirPath() + "/MakeDIYplugins/";
 
     // Get plugins list
     QStringList pl = QDir(pluginsDir).entryList(QDir::Dirs | QDir::NoDotAndDotDot);

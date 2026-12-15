@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.10)
 
-project(Candle VERSION 11.11)
+project(MakeDIY VERSION 11.11)
 
 # Smart CNC UI uses C++14 lambda init-captures; keep builds consistent across platforms.
 set(CMAKE_CXX_STANDARD 14)

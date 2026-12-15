@@ -3655,6 +3655,11 @@ void frmMain::updateHeightMapInterpolationDrawer(bool reset)
 
 void frmMain::placeVisualizerButtons()
 {
+    // Smart UI uses a layout-managed side toolbar for these controls.
+    // Keep the original floating layout only for the legacy Candle interface.
+    if (m_smartUi)
+        return;
+
     ui->cmdIsometric->move(ui->glwVisualizer->width() - ui->cmdIsometric->width() - 8, 8);
     ui->cmdTop->move(ui->cmdIsometric->geometry().left() - ui->cmdTop->width() - 8, 8);
     ui->cmdLeft->move(ui->glwVisualizer->width() - ui->cmdLeft->width() - 8, ui->cmdIsometric->geometry().bottom() + 8);

@@ -13,6 +13,7 @@
 #include <QStringList>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFrame>
 #include <QListWidget>
 #include <QListWidgetItem>
 #include <QLayout>
@@ -177,15 +178,63 @@ void frmMain::initSmartUi()
     resize(1024, 600);
 
     // Reuse Candle's real OpenGL toolpath widget; never replace it with an SVG preview.
-    if (ui->glwVisualizer->parentWidget() &&
-        ui->glwVisualizer->parentWidget()->layout()) {
-        ui->glwVisualizer->parentWidget()->layout()->removeWidget(ui->glwVisualizer);
+    // In MakeDIY the six native view controls live in a dedicated vertical strip
+    // beside the canvas, rather than floating over the toolpath.
+    QWidget *visualizerHost = m_smartUi->visualizerHost();
+    if (visualizerHost->layout()) {
+        visualizerHost->layout()->removeWidget(ui->glwVisualizer);
+        delete visualizerHost->layout();
     }
-    ui->glwVisualizer->setParent(m_smartUi->visualizerHost());
-    if (m_smartUi->visualizerHost()->layout())
-        m_smartUi->visualizerHost()->layout()->addWidget(ui->glwVisualizer);
+
+    QHBoxLayout *visualizerLayout = new QHBoxLayout(visualizerHost);
+    visualizerLayout->setContentsMargins(0, 0, 0, 0);
+    visualizerLayout->setSpacing(5);
+
+    ui->glwVisualizer->setParent(visualizerHost);
+    visualizerLayout->addWidget(ui->glwVisualizer, 1);
     ui->glwVisualizer->setUpdatesEnabled(true);
     ui->glwVisualizer->show();
+
+    QFrame *viewControls = new QFrame(visualizerHost);
+    viewControls->setObjectName("visualizerViewControls");
+    viewControls->setFrameShape(QFrame::NoFrame);
+    viewControls->setFixedWidth(48);
+
+    const QColor visualizerBackground = m_settings->colors("VisualizerBackground");
+    QColor normalBorder = visualizerBackground;
+    QColor hoverBorder = visualizerBackground;
+    const bool lightVisualizer = visualizerBackground.value() > 127;
+    normalBorder.setHsv(visualizerBackground.hue(), visualizerBackground.saturation(),
+        qBound(0, visualizerBackground.value() + (lightVisualizer ? -40 : 40), 255));
+    hoverBorder.setHsv(visualizerBackground.hue(), visualizerBackground.saturation(),
+        qBound(0, visualizerBackground.value() + (lightVisualizer ? -80 : 80), 255));
+    viewControls->setStyleSheet(QString(
+        "QFrame#visualizerViewControls { background:%1; border-left:1px solid %2; }"
+        "QToolButton { border:1px solid %2; background:%1; border-radius:6px; padding:2px; }"
+        "QToolButton:hover { border:1px solid %3; }")
+        .arg(visualizerBackground.name(), normalBorder.name(), hoverBorder.name()));
+
+    QVBoxLayout *viewControlsLayout = new QVBoxLayout(viewControls);
+    viewControlsLayout->setContentsMargins(3, 5, 3, 5);
+    viewControlsLayout->setSpacing(4);
+
+    const QList<QToolButton *> viewButtons = {
+        ui->cmdFit,
+        ui->cmdPerspective,
+        ui->cmdTop,
+        ui->cmdIsometric,
+        ui->cmdFront,
+        ui->cmdLeft
+    };
+    for (QToolButton *button : viewButtons) {
+        button->setParent(viewControls);
+        button->setFixedSize(40, 40);
+        button->setIconSize(QSize(24, 24));
+        viewControlsLayout->addWidget(button, 0, Qt::AlignHCenter);
+        button->show();
+    }
+    viewControlsLayout->addStretch(1);
+    visualizerLayout->addWidget(viewControls, 0);
 
     // Keep the actual editable height-map table and its existing model.
     if (ui->tblHeightMap->parentWidget() &&

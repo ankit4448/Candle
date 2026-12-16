@@ -218,6 +218,9 @@ void frmMain::initSmartUi()
 
     ui->glwVisualizer->setParent(visualizerHost);
     visualizerLayout->addWidget(ui->glwVisualizer, 1);
+    // Fixed MakeDIY JOB visualizer cadence: 120 FPS target, without VSync throttling.
+    ui->glwVisualizer->setVsync(false);
+    ui->glwVisualizer->setFps(120);
     ui->glwVisualizer->setUpdatesEnabled(true);
     ui->glwVisualizer->show();
 

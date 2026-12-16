@@ -57,14 +57,25 @@ static bool showSmartNumericKeypad(QWidget *parent, const QString &title,
         return false;
 
     QDialog dialog(parent);
+    dialog.setObjectName("smartNumericKeypad");
+    dialog.setAttribute(Qt::WA_StyledBackground, true);
+    dialog.setAutoFillBackground(true);
+    dialog.setPalette(qApp->palette());
     dialog.setWindowFlags(Qt::Dialog | Qt::FramelessWindowHint);
     dialog.setWindowModality(Qt::ApplicationModal);
     dialog.setFixedSize(360, 450);
     dialog.setStyleSheet(
-        "QDialog { background:palette(window); border:2px solid palette(mid); border-radius:14px; }"
+        "QDialog { background-color:palette(window); color:palette(window-text); "
+        "border:2px solid palette(mid); border-radius:14px; }"
+        "QLabel { color:palette(window-text); background:transparent; }"
         "QLabel#keypadTitle { font-size:18px; font-weight:700; }"
-        "QLineEdit { font:700 26px 'Consolas','Courier New',monospace; padding:8px; }"
-        "QPushButton { min-height:58px; font-size:20px; font-weight:600; }");
+        "QLineEdit { background:palette(base); color:palette(text); border:1px solid palette(mid); "
+        "border-radius:8px; font:700 26px 'Consolas','Courier New',monospace; padding:8px; }"
+        "QPushButton { background:palette(button); color:palette(button-text); border:1px solid palette(mid); "
+        "border-radius:10px; min-height:58px; font-size:20px; font-weight:600; }"
+        "QPushButton[primary=\"true\"] { background:palette(highlight); color:palette(highlighted-text); "
+        "border-color:palette(highlight); }"
+        "QPushButton:disabled { color:palette(mid); }");
 
     QVBoxLayout *layout = new QVBoxLayout(&dialog);
     layout->setContentsMargins(16, 14, 16, 16);

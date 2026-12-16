@@ -334,7 +334,8 @@ void frmMain::initSmartUi()
 
         const QString fileName = QFileDialog::getOpenFileName(
             this, tr("Open G-code"), m_lastFolder,
-            tr("G-Code files (*.nc *.ncc *.ngc *.tap *.txt *.gcode);;All files (*.*)"));
+            tr("G-Code files (*.nc *.ncc *.ngc *.tap *.txt *.gcode);;All files (*.*)"),
+            nullptr, QFileDialog::DontUseNativeDialog);
         if (fileName.isEmpty())
             return;
 

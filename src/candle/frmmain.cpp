@@ -2525,6 +2525,8 @@ void frmMain::onConnectionDataReceived(QString data)
                         }
                         // Do not reset GRBL after it rejects $H. Preserve the
                         // controller's response so the actual cause remains visible.
+                        if (failedSequence != SmartMotionToolChangeFullHome)
+                            grblReset();
                     } else if (isSequenceCompletion) {
                         m_smartMotionAwaitingIdle = true;
                     }

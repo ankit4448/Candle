@@ -262,42 +262,10 @@ void frmMain::initSmartUi()
     viewControlsLayout->addStretch(1);
     visualizerLayout->addWidget(viewControls, 0);
 
-    // Keep the actual editable height-map table and its existing model.
-    if (ui->tblHeightMap->parentWidget() &&
-        ui->tblHeightMap->parentWidget()->layout()) {
-        ui->tblHeightMap->parentWidget()->layout()->removeWidget(ui->tblHeightMap);
-    }
-    ui->tblHeightMap->setParent(m_smartUi->heightMapHost());
-    if (m_smartUi->heightMapHost()->layout())
-        m_smartUi->heightMapHost()->layout()->addWidget(ui->tblHeightMap);
-
-    // Keep Candle's native table and height-map model connected for the full
-    // lifetime of the Smart UI. The model emits reset/dataChanged notifications,
-    // so the initial matrix and each probe reading are painted by QTableView.
-    ui->tblHeightMap->setModel(&m_heightMapModel);
-    ui->tblHeightMap->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    // The Smart PROBE page supports up to eight rows; reserve enough height
-    // for the complete native matrix on the 1024x600 target display.
-    ui->tblHeightMap->setMinimumHeight(304);
-    m_smartUi->heightMapHost()->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    m_smartUi->heightMapHost()->setMinimumHeight(304);
-    ui->tblHeightMap->setAlternatingRowColors(true);
-    ui->tblHeightMap->setShowGrid(true);
-    ui->tblHeightMap->setGridStyle(Qt::DashLine);
-    ui->tblHeightMap->setVisible(m_heightMapMode);
-    ui->tblHeightMap->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    ui->tblHeightMap->setSelectionMode(QAbstractItemView::NoSelection);
-    ui->tblHeightMap->setFocusPolicy(Qt::NoFocus);
-    // Preserve Candle's original header-free height-map matrix presentation.
-    ui->tblHeightMap->horizontalHeader()->hide();
-    ui->tblHeightMap->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
-    ui->tblHeightMap->verticalHeader()->hide();
-    ui->tblHeightMap->verticalHeader()->setDefaultSectionSize(38);
-    ui->tblHeightMap->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    ui->tblHeightMap->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    QFont mapFont = ui->tblHeightMap->font();
-    mapFont.setPointSize(9);
-    ui->tblHeightMap->setFont(mapFont);
+    // The Smart PROBE page owns its own QTableView, bound to Candle's same
+    // height-map model. Keep the legacy ui->tblHeightMap in the hidden desktop
+    // layout so legacy visibility updates cannot hide the Smart table.
+    m_smartUi->setHeightMapModel(&m_heightMapModel);
 
     // Remove the legacy desktop panels from the customer-facing screen.
     ui->menuBar->hide();

@@ -132,6 +132,45 @@ QProgressBar { background:#273449; border:0; border-radius:7px; min-height:13px;
 QProgressBar::chunk { background:#22d3ee; border-radius:7px; }
 )";
 
+
+static QString smartModalStyle(bool dark, const QString &specificRules = QString())
+{
+    const QString background = dark ? "#1e293b" : "#ffffff";
+    const QString text = dark ? "#f8fafc" : "#111827";
+    const QString border = dark ? "#3b4a61" : "#c3ccd8";
+    const QString muted = dark ? "#a5b4c8" : "#4b5563";
+    const QString buttonBackground = dark ? "#273449" : "#ffffff";
+    const QString accent = dark ? "#22d3ee" : "#1d4ed8";
+    const QString pressed = dark ? "#33445e" : "#dce5f1";
+    const QString disabledText = dark ? "#64748b" : "#9ca3af";
+    const QString disabledBackground = dark ? "#1e293b" : "#e5e7eb";
+    const QString accentText = dark ? "#06222a" : "#ffffff";
+
+    QString style = QString(
+        "QDialog { background:%1; color:%2; border:2px solid %3; border-radius:14px; }"
+        "QLabel { color:%2; }"
+        "QLabel[muted=\"true\"] { color:%4; }"
+        "QPushButton { background:%5; color:%2; border:1px solid %3; "
+        "border-radius:13px; padding:7px 10px; }"
+        "QPushButton:hover { border-color:%6; }"
+        "QPushButton:pressed { background:%7; }"
+        "QPushButton:disabled { color:%8; background:%9; border-color:%3; }"
+        "QPushButton[primary=\"true\"] { background:%6; color:%10; border-color:%6; }")
+        .arg(background)
+        .arg(text)
+        .arg(border)
+        .arg(muted)
+        .arg(buttonBackground)
+        .arg(accent)
+        .arg(pressed)
+        .arg(disabledText)
+        .arg(disabledBackground)
+        .arg(accentText);
+
+    style += specificRules;
+    return style;
+}
+
 SmartCncUi::SmartCncUi(QWidget *parent)
     : QWidget(parent),
       m_visualizerHost(nullptr),
@@ -1119,10 +1158,10 @@ void SmartCncUi::showJobCompleteDialog(const QString &fileName, const QString &e
     QDialog dialog(this, Qt::Dialog | Qt::FramelessWindowHint);
     dialog.setWindowModality(Qt::ApplicationModal);
     dialog.setFixedSize(460, 250);
-    dialog.setStyleSheet(
-        "QDialog { background:palette(window); border:2px solid palette(mid); border-radius:14px; }"
+    dialog.setStyleSheet(smartModalStyle(
+        m_dark,
         "QLabel#jobCompleteTitle { font-size:30px; font-weight:700; }"
-        "QPushButton { min-height:84px; font-size:28px; font-weight:700; }");
+        "QPushButton { min-height:84px; font-size:28px; font-weight:700; }"));
 
     QVBoxLayout *layout = new QVBoxLayout(&dialog);
     layout->setContentsMargins(24, 22, 24, 22);
@@ -1165,11 +1204,11 @@ void SmartCncUi::showToolChangeDialog(bool hasJob, const QString &status, bool p
         dialog->setObjectName("toolChangeDialog");
         dialog->setWindowModality(Qt::ApplicationModal);
         dialog->setFixedSize(600, 350);
-        dialog->setStyleSheet(
-            "QDialog { background:palette(window); border:2px solid palette(mid); border-radius:14px; }"
+        dialog->setStyleSheet(smartModalStyle(
+            m_dark,
             "QLabel#toolChangeTitle { font-size:26px; font-weight:700; }"
-            "QLabel#toolChangeInstructions { font-size:18px; line-height:1.4; }"
-            "QPushButton { min-height:88px; font-size:22px; font-weight:700; }");
+            "QLabel#toolChangeInstructions { font-size:18px; }"
+            "QPushButton { min-height:88px; font-size:22px; font-weight:700; }"));
 
         QVBoxLayout *layout = new QVBoxLayout(dialog);
         layout->setContentsMargins(24, 20, 24, 20);

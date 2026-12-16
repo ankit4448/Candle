@@ -1283,12 +1283,16 @@ void frmMain::updateSmartUi()
         state = m_deviceStatuses.value(m_deviceState, tr("Unknown"));
 
     QString hint = connected ? tr("GRBL controller connected") : tr("Connect in Settings");
-    if (m_senderState == SenderTransferring || m_senderState == SenderStopping)
+    if (m_deviceState == DeviceAlarm && !m_smartAlarmMessage.isEmpty()) {
+        state = m_smartAlarmStatus.isEmpty() ? tr("Alarm") : m_smartAlarmStatus;
+        hint = m_smartAlarmMessage;
+    } else if (m_senderState == SenderTransferring || m_senderState == SenderStopping) {
         hint = tr("G-code job running");
-    else if (m_senderState == SenderPausing || m_senderState == SenderPaused || ui->cmdHold->isChecked())
+    } else if (m_senderState == SenderPausing || m_senderState == SenderPaused || ui->cmdHold->isChecked()) {
         hint = tr("Job paused");
-    else if (m_heightMapMode && m_senderState != SenderStopped)
+    } else if (m_heightMapMode && m_senderState != SenderStopped) {
         hint = tr("Height-map probing");
+    }
 
     m_smartUi->setStatus(state, hint, connected);
     m_smartUi->setCoordinates(toMetric(ui->txtWPosX->value()), toMetric(ui->txtWPosY->value()),

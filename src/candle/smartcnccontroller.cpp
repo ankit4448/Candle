@@ -21,6 +21,7 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QSettings>
+#include <QSizePolicy>
 #include <QTableView>
 #include <QTimer>
 #include <QToolBar>
@@ -275,8 +276,11 @@ void frmMain::initSmartUi()
     // so the initial matrix and each probe reading are painted by QTableView.
     ui->tblHeightMap->setModel(&m_heightMapModel);
     ui->tblHeightMap->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    ui->tblHeightMap->setMinimumSize(0, 0);
+    // The Smart PROBE page supports up to eight rows; reserve enough height
+    // for the complete native matrix on the 1024x600 target display.
+    ui->tblHeightMap->setMinimumHeight(304);
     m_smartUi->heightMapHost()->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    m_smartUi->heightMapHost()->setMinimumHeight(304);
     ui->tblHeightMap->setAlternatingRowColors(true);
     ui->tblHeightMap->setShowGrid(true);
     ui->tblHeightMap->setGridStyle(Qt::DashLine);

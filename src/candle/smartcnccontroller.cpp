@@ -1066,10 +1066,9 @@ void frmMain::initSmartUi()
         }
 
         if (QMessageBox::question(this, tr("Confirm tool change"),
-                tr("Stop the spindle, home Z to its upper limit, then move XY to the current work zero?\n"
-                   "GRBL will perform its configured switch pull-off. If this firmware does not "
-                   "support Z-only homing, it will run the full configured homing cycle (Z, then X/Y) "
-                   "before moving to work zero. Keep all homing paths clear."),
+                tr("Stop the spindle, run the configured GRBL homing cycle, then move XY to the current work zero?\n"
+                   "GRBL will perform its configured switch pull-off. All axes included in the "
+                   "homing configuration may move. Make sure every homing path is clear."),
                 QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
             return;
 
@@ -1223,16 +1222,15 @@ void frmMain::updateSmartUi()
             storeParserState();
             ui->cmdSpindle->setChecked(false);
 
-            // Home Z against its real switch. Standard stock GRBL builds may not
-            // include the optional $HZ command, so the response handler falls
-            // back to the configured full $H cycle when $HZ is unsupported.
-            m_smartMotionSequence = SmartMotionToolChangeZHome;
-            m_smartMotionCompletionCommand = "$HZ";
+            // Stop the spindle before homing. Stock GRBL 1.1h provides the
+            // native $H cycle; avoid sending the unsupported $HZ extension.
+            m_smartMotionSequence = SmartMotionToolChangeFullHome;
+            m_smartMotionCompletionCommand = "$H";
             m_smartMotionAwaitingIdle = false;
             m_homing = true;
             m_updateSpindleSpeed = true;
-            sendCommands("G21G90G94\n$HZ", -1);
-            m_smartUi->showToast(tr("Homing Z to its upper limit..."));
+            sendCommands("M5\n$H", -1);
+            m_smartUi->showToast(tr("Spindle stopped. Running the configured GRBL homing cycle..."));
         }
     }
 
@@ -1246,10 +1244,9 @@ void frmMain::updateSmartUi()
 
         if (completed == SmartMotionAreaCheck) {
             m_smartUi->showToast(tr("Area check done"));
-        } else if (completed == SmartMotionToolChangeZHome ||
-                   completed == SmartMotionToolChangeFullHome) {
-            // Z homing is complete (and, on the fallback path, the configured
-            // X/Y homing cycle is complete too). Now move to the active work zero.
+        } else if (completed == SmartMotionToolChangeFullHome) {
+            // The configured GRBL homing cycle is complete. Only now move XY
+            // to the active work zero; never continue after an alarm.
             QStringList commands;
             commands << "G21G90G94G0X0Y0";
             const QStringList restoreLines = m_storedParserStatus.split('\n');

@@ -13,6 +13,7 @@ env:
   BUILD_TYPE: Release
   VCPKG_DEFAULT_BINARY_CACHE: ${{github.workspace}}/vcpkg_cache
   VCPKG_VERSION: '2025.07.25'
+  VCPKG_TARGET_TRIPLET: x64-windows
 
 jobs:
   build:
@@ -44,9 +45,10 @@ jobs:
           vcpkg/downloads
           vcpkg/buildtrees
           vcpkg/packages
-          vcpkg/installed
-        key: vcpkg-packages-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}
+          build/vcpkg_installed
+        key: vcpkg-packages-v2-${{ runner.os }}-${{ env.VCPKG_VERSION }}-${{ env.VCPKG_TARGET_TRIPLET }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
         restore-keys: |
+          vcpkg-packages-v2-${{ runner.os }}-${{ env.VCPKG_VERSION }}-${{ env.VCPKG_TARGET_TRIPLET }}-
           vcpkg-packages-${{ runner.os }}-
 
     - name: Ensure vcpkg cache dir
@@ -60,18 +62,20 @@ jobs:
         git clone --branch ${{ env.VCPKG_VERSION }} --depth 1 https://github.com/microsoft/vcpkg.git
         ./vcpkg/bootstrap-vcpkg.bat
 
-    - name: Cache CMake build
-      uses: actions/cache@v4
-      id: cache-cmake
-      with:
-        path: build
-        key: cmake-${{ runner.os }}-${{ env.BUILD_TYPE }}-${{ github.sha }}
+    # Install manifest dependencies before CMake so this work can be cached
+    # independently of the application's CMake configure/build steps.
+    - name: Install vcpkg manifest dependencies
+      shell: pwsh
+      run: |
+        $installRoot = Join-Path $env:GITHUB_WORKSPACE "build/vcpkg_installed"
+        New-Item -ItemType Directory -Force -Path $installRoot | Out-Null
+        & .\vcpkg\vcpkg.exe install "--x-manifest-root=$env:GITHUB_WORKSPACE" "--x-install-root=$installRoot" "--triplet=$env:VCPKG_TARGET_TRIPLET"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        if (!(Test-Path (Join-Path $installRoot $env:VCPKG_TARGET_TRIPLET))) {
+          throw "vcpkg did not create the expected installed triplet directory."
+        }
 
-    - name: Configure CMake
-      run: cmake -B ${{github.workspace}}/build -DCMAKE_INSTALL_PREFIX=${{github.workspace}}/build/MakeDIY -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DCMAKE_TOOLCHAIN_FILE=${{github.workspace}}/vcpkg/scripts/buildsystems/vcpkg.cmake
-
-    # Save dependency packages immediately after successful configuration.
-    # This preserves the expensive vcpkg/Qt build even if MakeDIY source compilation fails.
+    # Save immediately after vcpkg finishes, even if a later CMake/build step fails.
     - name: Save vcpkg dependency cache
       if: steps.cache-vcpkg-packages.outputs.cache-hit != 'true'
       uses: actions/cache/save@v4
@@ -81,8 +85,18 @@ jobs:
           vcpkg/downloads
           vcpkg/buildtrees
           vcpkg/packages
-          vcpkg/installed
-        key: vcpkg-packages-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}
+          build/vcpkg_installed
+        key: vcpkg-packages-v2-${{ runner.os }}-${{ env.VCPKG_VERSION }}-${{ env.VCPKG_TARGET_TRIPLET }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
+
+    - name: Cache CMake build
+      uses: actions/cache@v4
+      id: cache-cmake
+      with:
+        path: build
+        key: cmake-${{ runner.os }}-${{ env.BUILD_TYPE }}-${{ github.sha }}
+
+    - name: Configure CMake
+      run: cmake -B ${{github.workspace}}/build -DCMAKE_INSTALL_PREFIX=${{github.workspace}}/build/MakeDIY -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DCMAKE_TOOLCHAIN_FILE=${{github.workspace}}/vcpkg/scripts/buildsystems/vcpkg.cmake -DVCPKG_TARGET_TRIPLET=${{env.VCPKG_TARGET_TRIPLET}} -DVCPKG_INSTALLED_DIR=${{github.workspace}}/build/vcpkg_installed -DVCPKG_MANIFEST_INSTALL=OFF
 
     - name: Build
       run: cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}

@@ -445,10 +445,6 @@ void frmMain::initSmartUi()
         if (m_currentConnection && m_currentConnection->isConnected())
             on_cmdStop_clicked();
     });
-    if (QPushButton *safeZ = m_smartUi->button("btnJogSafeZ")) {
-        safeZ->setEnabled(false);
-        safeZ->setToolTip(tr("Safe height must be configured and verified before enabling this move."));
-    }
 
     // Machine actions reuse the same slots as Candle's original toolbar.
     connect(m_smartUi->button("btnHome"), &QPushButton::clicked, this, [this] {

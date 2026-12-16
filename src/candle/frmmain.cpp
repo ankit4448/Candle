@@ -4513,8 +4513,14 @@ void frmMain::applySettings()
     ui->glwVisualizer->setAntialiasing(m_settings->antialiasing());
     ui->glwVisualizer->setMsaa(m_settings->msaa());
     ui->glwVisualizer->setZBuffer(m_settings->zBuffer());
-    ui->glwVisualizer->setVsync(m_settings->vsync());
-    ui->glwVisualizer->setFps(m_settings->fps());
+    if (m_smartUi) {
+        // MakeDIY JOB visualizer uses a fixed 120 FPS target, independent of saved settings.
+        ui->glwVisualizer->setVsync(false);
+        ui->glwVisualizer->setFps(120);
+    } else {
+        ui->glwVisualizer->setVsync(m_settings->vsync());
+        ui->glwVisualizer->setFps(m_settings->fps());
+    }
     ui->glwVisualizer->setColorBackground(m_settings->colors("VisualizerBackground"));
     ui->glwVisualizer->setColorText(m_settings->colors("VisualizerText"));
 

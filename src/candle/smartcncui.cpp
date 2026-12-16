@@ -146,12 +146,10 @@ static QString smartModalStyle(bool dark, const QString &specificRules = QString
     const QString disabledBackground = dark ? "#1e293b" : "#e5e7eb";
     const QString accentText = dark ? "#06222a" : "#ffffff";
 
-    // This stylesheet is installed directly on the QDialog. Keep the root
-    // declarations unqualified so Qt styles the dialog surface itself;
-    // qualified QDialog selectors only affected its child widgets on some
-    // platform styles, leaving a light native dialog behind the themed text.
+    // The dialog is explicitly marked WA_StyledBackground at creation so
+    // Qt paints this QDialog surface with the selected Smart CNC theme.
     QString style = QString(
-        "background-color:%1; color:%2; border:2px solid %3; border-radius:14px;"
+        "QDialog { background-color:%1; color:%2; border:2px solid %3; border-radius:14px; }"
         "QLabel { color:%2; background:transparent; border:0; }"
         "QLabel[muted=\"true\"] { color:%4; }"
         "QPushButton { background:%5; color:%2; border:1px solid %3; "

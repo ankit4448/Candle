@@ -269,14 +269,26 @@ void frmMain::initSmartUi()
     ui->tblHeightMap->setParent(m_smartUi->heightMapHost());
     if (m_smartUi->heightMapHost()->layout())
         m_smartUi->heightMapHost()->layout()->addWidget(ui->tblHeightMap);
-    ui->tblHeightMap->setVisible(true);
+
+    // Keep Candle's native table and height-map model connected for the full
+    // lifetime of the Smart UI. The model emits reset/dataChanged notifications,
+    // so the initial matrix and each probe reading are painted by QTableView.
+    ui->tblHeightMap->setModel(&m_heightMapModel);
+    ui->tblHeightMap->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    ui->tblHeightMap->setMinimumSize(0, 0);
+    m_smartUi->heightMapHost()->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    ui->tblHeightMap->setAlternatingRowColors(true);
+    ui->tblHeightMap->setShowGrid(true);
+    ui->tblHeightMap->setGridStyle(Qt::DashLine);
+    ui->tblHeightMap->setVisible(m_heightMapMode);
     ui->tblHeightMap->setEditTriggers(QAbstractItemView::NoEditTriggers);
     ui->tblHeightMap->setSelectionMode(QAbstractItemView::NoSelection);
     ui->tblHeightMap->setFocusPolicy(Qt::NoFocus);
+    // Preserve Candle's original header-free height-map matrix presentation.
     ui->tblHeightMap->horizontalHeader()->hide();
     ui->tblHeightMap->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    ui->tblHeightMap->verticalHeader()->hide();
     ui->tblHeightMap->verticalHeader()->setDefaultSectionSize(38);
-    ui->tblHeightMap->verticalHeader()->setFixedWidth(34);
     ui->tblHeightMap->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     ui->tblHeightMap->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     QFont mapFont = ui->tblHeightMap->font();

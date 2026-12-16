@@ -2172,8 +2172,9 @@ void frmMain::onConnectionDataReceived(QString data)
                 ui->glwVisualizer->setSpendTime(time.addMSecs(elapsed));
             }
 
-            // Test for job complete
-            if ((m_senderState == SenderStopping) &&
+            // Test for job complete. An intentional abort also uses
+            // SenderStopping, but must never be reported as successful completion.
+            if (!m_aborting && (m_senderState == SenderStopping) &&
                     ((state == DeviceIdle && m_deviceState == DeviceRun) || state == DeviceCheck))
             {
                 completeTransfer();

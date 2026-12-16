@@ -633,10 +633,16 @@ QWidget *SmartCncUi::buildProbePage()
     m_heightMapTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_heightMapTable->setSelectionMode(QAbstractItemView::NoSelection);
     m_heightMapTable->setFocusPolicy(Qt::NoFocus);
-    m_heightMapTable->horizontalHeader()->hide();
+    // Keep explicit axis labels visible so every configured probing column,
+    // including X10 at the maximum setting, is identifiable in the matrix.
+    m_heightMapTable->horizontalHeader()->show();
     m_heightMapTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
-    m_heightMapTable->verticalHeader()->hide();
+    m_heightMapTable->horizontalHeader()->setFixedHeight(32);
+    m_heightMapTable->horizontalHeader()->setDefaultAlignment(Qt::AlignCenter);
+    m_heightMapTable->verticalHeader()->show();
     m_heightMapTable->verticalHeader()->setDefaultSectionSize(38);
+    m_heightMapTable->verticalHeader()->setFixedWidth(38);
+    m_heightMapTable->verticalHeader()->setDefaultAlignment(Qt::AlignCenter);
     m_heightMapTable->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_heightMapTable->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     mapLayout->addWidget(m_heightMapTable, 1);

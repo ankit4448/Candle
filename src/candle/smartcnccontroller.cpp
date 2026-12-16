@@ -723,10 +723,32 @@ void frmMain::initSmartUi()
             this, startSinglePointProbe);
 
     connect(m_smartUi->button("btnProbeCancel"), &QPushButton::clicked, this, [this] {
-        if (m_heightMapMode && m_senderState != SenderStopped)
-            on_cmdFileAbort_clicked();
-        else if (m_heightMapMode)
-            on_cmdFileReset_clicked();
+        if (!m_heightMapMode || m_senderState == SenderStopped ||
+            m_senderState == SenderStopping || m_aborting || m_reseting)
+            return;
+
+        if (!m_currentConnection || !m_currentConnection->isConnected()) {
+            QMessageBox::warning(this, tr("Height map"),
+                tr("Cannot cancel probing because the GRBL controller is disconnected."));
+            return;
+        }
+
+        // Cancel is an immediate one-touch abort, not an M2 command queued
+        // behind the remaining probe points. Reuse Candle's safe abort monitor:
+        // feed-hold first, wait for motion to become stationary, then GRBL reset
+        // clears both the controller buffer and the sender's pending commands.
+        m_aborting = true;
+        setSenderState(SenderStopping);
+        m_currentConnection->send("!");
+        ui->cmdHold->setChecked(true);
+        m_smartUi->showToast(
+            tr("Height-map cancellation requested. Stopping motion; re-home before the next machining job."));
+        updateSmartUi();
+
+        // If GRBL is already Idle between probe moves, no deceleration is
+        // required. Reset immediately so queued points cannot start afterward.
+        if (m_deviceState == DeviceIdle)
+            grblReset();
     });
 
     connect(m_smartUi->button("btnProbeApply"), &QPushButton::clicked, this, [this] {

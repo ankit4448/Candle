@@ -2150,9 +2150,9 @@ void frmMain::onConnectionDataReceived(QString data)
                 m_smartAlarmStatus.clear();
                 m_smartAlarmMessage.clear();
             }
-            if (state != m_deviceState) {
-                const QString statusText = state == DeviceAlarm && !m_smartAlarmStatus.isEmpty()
-                    ? m_smartAlarmStatus : m_statusCaptions[state];
+            const QString statusText = state == DeviceAlarm && !m_smartAlarmStatus.isEmpty()
+                ? m_smartAlarmStatus : m_statusCaptions[state];
+            if (state != m_deviceState || ui->txtStatus->text() != statusText) {
                 ui->txtStatus->setText(statusText);
                 ui->txtStatus->setStyleSheet(QString("background-color: %1; color: %2;")
                                                 .arg(m_statusBackColors[state]).arg(m_statusForeColors[state]));

@@ -6744,6 +6744,7 @@ void frmMain::completeTransfer()
     m_timerConnection.stop();
 
     if (m_smartUi && m_heightMapMode) {
+        m_smartUi->refreshHeightMapTable();
         showSmartPage(2);
         m_smartUi->showToast(tr("Height-map probing complete. Review the readings and Apply."));
     } else if (m_smartUi) {

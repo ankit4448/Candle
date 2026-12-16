@@ -557,7 +557,7 @@ QWidget *SmartCncUi::buildProbePage()
         {"Size X", "btnProbeSizeX", 100.0, 2, 0, 0},
         {"Size Y", "btnProbeSizeY", 80.0, 2, 0, 1},
         {"Points X", "btnProbePointsX", 10, 0, 1, 0},
-        {"Points Y", "btnProbePointsY", 8, 0, 1, 1},
+        {"Points Y", "btnProbePointsY", 10, 0, 1, 1},
         {"Zt (mm)", "btnProbeZTop", 2.0, 2, 2, 0},
         {"Zb (mm)", "btnProbeZBottom", -1.0, 2, 2, 1},
         {"Feed", "btnProbeFeed", 50, 0, 3, 0}
@@ -603,7 +603,7 @@ QWidget *SmartCncUi::buildProbePage()
     QHBoxLayout *titleLayout = new QHBoxLayout();
     QLabel *mapTitle = new QLabel("Height map (mm)", right);
     mapTitle->setStyleSheet("font-size:16px; font-weight:700;");
-    QLabel *summary = new QLabel("0 of 80 points", right);
+    QLabel *summary = new QLabel("0 of 100 points", right);
     summary->setObjectName("lblHeightMapSummary");
     summary->setProperty("muted", true);
     summary->setStyleSheet("font-size:13px;");

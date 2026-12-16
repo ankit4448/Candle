@@ -109,10 +109,10 @@ int HeightMapTableModel::columnCount(const QModelIndex &parent) const
 
 QVariant HeightMapTableModel::headerData(int section, Qt::Orientation orientation, int role) const
 {
-    if (role != Qt::DisplayRole) return QVariant();
-    if (orientation == Qt::Vertical)
-        return QString("Y%1").arg(section + 1);
-    return QVariant();
+    if (role != Qt::DisplayRole || section < 0) return QVariant();
+    if (orientation == Qt::Horizontal)
+        return QString("X%1").arg(section + 1);
+    return QString("Y%1").arg(section + 1);
 }
 
 Qt::ItemFlags HeightMapTableModel::flags(const QModelIndex &index) const

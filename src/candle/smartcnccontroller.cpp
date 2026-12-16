@@ -763,9 +763,28 @@ void frmMain::initSmartUi()
         ui->cmdHeightMapMode->setChecked(false);
         if (!ui->chkHeightMapUse->isChecked() && ui->chkHeightMapUse->isEnabled())
             ui->chkHeightMapUse->click();
+
+        // The compensated program is parsed by Candle into m_codeDrawer.
+        // The legacy visualizer dock is hidden in Smart UI mode, so explicitly
+        // fit and redraw the active drawer after moving to the JOB page.
+        if (!ui->chkHeightMapUse->isChecked() ||
+            m_currentModel != &m_programHeightmapModel ||
+            m_currentDrawer != m_codeDrawer) {
+            QMessageBox::warning(this, tr("Height map"),
+                tr("Height-map compensation could not be applied to the loaded G-code program."));
+            showSmartPage(2);
+            return;
+        }
+
+        m_codeDrawer->update();
+        ui->glwVisualizer->updateModelBounds(m_codeDrawer);
+        showSmartPage(3);
+        ui->glwVisualizer->setUpdatesEnabled(!isMinimized());
+        ui->glwVisualizer->fitDrawable(m_codeDrawer);
+        ui->glwVisualizer->update();
+
         if (QPushButton *apply = m_smartUi->button("btnProbeApply"))
             apply->setText(tr("Applied"));
-        showSmartPage(3);
     });
 
     connect(m_smartUi->button("btnProbeClear"), &QPushButton::clicked, this, [this] {

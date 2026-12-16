@@ -32,6 +32,7 @@ GLWidget::GLWidget(QWidget *parent) : QOpenGLWidget(parent), m_shaderProgram(0)
 
     m_vsync = false;
     m_targetFps = 60;
+    m_frameIntervalAccumulator = 0;
 
     m_updating = false;
 
@@ -237,7 +238,7 @@ void GLWidget::setUpdatesEnabled(bool updatesEnabled)
     m_updatesEnabled = updatesEnabled;
 
     if (updatesEnabled) {
-        m_timerPaint.start(m_vsync ? 0 : 1000 / m_targetFps, Qt::PreciseTimer, this);
+        m_timerPaint.start(m_vsync ? 0 : nextFrameInterval(), Qt::PreciseTimer, this);
     } else {
         m_timerPaint.stop();
     }
@@ -356,6 +357,7 @@ void GLWidget::setFps(int fps)
 {
     if (fps <= 0) return;
     m_targetFps = fps;
+    m_frameIntervalAccumulator = 0;
     setUpdatesEnabled(m_updatesEnabled);
 }
 
@@ -700,10 +702,22 @@ bool GLWidget::event(QEvent *event)
     return QOpenGLWidget::event(event);
 }
 
+int GLWidget::nextFrameInterval()
+{
+    // Distribute fractional milliseconds (e.g. 120 FPS = 8, 8, 9 ms)
+    // so the long-term frame cadence matches the requested rate.
+    m_frameIntervalAccumulator += 1000;
+    const int interval = m_frameIntervalAccumulator / m_targetFps;
+    m_frameIntervalAccumulator %= m_targetFps;
+    return qMax(1, interval);
+}
+
 void GLWidget::timerEvent(QTimerEvent *te)
 {
     if (te->timerId() == m_timerPaint.timerId()) {
         update();
+        if (m_updatesEnabled && !m_vsync)
+            m_timerPaint.start(nextFrameInterval(), Qt::PreciseTimer, this);
     } else {
         QOpenGLWidget::timerEvent(te);
     }

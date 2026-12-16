@@ -1992,10 +1992,9 @@ void frmMain::on_sliProgram_valueChanged(int value)
 
 void frmMain::onConnectionDataReceived(QString data)
 {
-    if (m_smartMotionSequence == SmartMotionToolChangeFullHome &&
+    if (m_smartMotionSequence == SmartMotionToolChangeLift &&
         data.contains("ALARM:", Qt::CaseInsensitive)) {
         const QString alarm = data.trimmed();
-        m_homing = false;
         m_smartMotionSequence = SmartMotionNone;
         m_smartMotionCompletionCommand.clear();
         m_smartMotionAwaitingIdle = false;
@@ -2007,7 +2006,7 @@ void frmMain::onConnectionDataReceived(QString data)
         m_queue.clear();
         if (m_smartUi)
             m_smartUi->showToast(
-                tr("Change Tool stopped by GRBL (%1). Check the homing switches and settings; no further movement was sent.")
+                tr("Tool-change Z lift stopped by GRBL (%1). No homing or XY movement was sent.")
                     .arg(alarm));
         updateSmartUi();
     } else if ((m_smartProbeTouchOffPending || m_smartProbeOffsetPending) &&
@@ -2512,20 +2511,17 @@ void frmMain::onConnectionDataReceived(QString data)
                         m_queue.clear();
                         if (m_smartUi) {
                             m_smartUi->hideToolChangeDialog();
-                            if (failedSequence == SmartMotionToolChangeFullHome) {
+                            if (failedSequence == SmartMotionToolChangeLift) {
                                 m_smartUi->showToast(
-                                    tr("GRBL rejected the homing command (%1). Check that homing is enabled ($22=1) and the controller is Idle.")
+                                    tr("GRBL rejected the Z-lift command (%1). Check the Z travel and controller state.")
                                         .arg(response.trimmed()));
                             } else {
-                                m_smartUi->showToast(
-                                    failedSequence == SmartMotionAreaCheck
-                                        ? tr("Area check failed - reset may be required")
-                                        : tr("Tool-change positioning failed"));
+                                m_smartUi->showToast(tr("Area check failed - reset may be required"));
                             }
                         }
                         // Do not reset GRBL after it rejects $H. Preserve the
                         // controller's response so the actual cause remains visible.
-                        if (failedSequence != SmartMotionToolChangeFullHome)
+                        if (failedSequence == SmartMotionAreaCheck)
                             grblReset();
                     } else if (isSequenceCompletion) {
                         m_smartMotionAwaitingIdle = true;

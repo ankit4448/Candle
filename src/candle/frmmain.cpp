@@ -2713,37 +2713,42 @@ void frmMain::onConnectionDataReceived(QString data)
                     }
                 }
 
-                // Process probing on heightmap mode only from table commands
+                // Store successful height-map probe results in the native model.
+                // The first touch is the reference height; following touches fill
+                // the serpentine grid from left-to-right, then right-to-left.
                 if (uncomment.contains("G38.2") && m_heightMapMode && ca.tableIndex > -1) {
-                    // Get probe Z coordinate
-                    // "[PRB:0.000,0.000,0.000:0];ok"
-                    // "[PRB:0.000,0.000,0.000,0.000:0];ok"
-                    QRegExp rx(".*PRB:([^,]*),([^,]*),([^,:]*)");
-                    double z = qQNaN();
-                    if (rx.indexIn(response) != -1) {
-                        z = toMetric(rx.cap(3).toDouble());
+                    static double firstZ = qQNaN();
+                    static const QRegExp probeResult(
+                        ".*PRB:([^,]*),([^,]*),([^,:]*)(?:,[^,:]*)?:([01])");
+                    if (probeResult.indexIn(response) != -1 &&
+                        probeResult.cap(4) == "1") {
+                        const double machineZ = toMetric(probeResult.cap(3).toDouble());
+                        const int columns = m_heightMapModel.columnCount();
+                        const int rows = m_heightMapModel.rowCount();
+                        const int totalPoints = rows * columns;
+
+                        if (qIsFinite(machineZ) && columns > 0 && rows > 0) {
+                            if (m_probeIndex < 0) {
+                                // Candle's first probe establishes the PCB reference plane.
+                                firstZ = machineZ;
+                                m_probeIndex = 0;
+                            } else if (m_probeIndex < totalPoints) {
+                                const int row = m_probeIndex / columns;
+                                int column = m_probeIndex % columns;
+                                if (row % 2)
+                                    column = columns - 1 - column;
+
+                                const double relativeZ = machineZ - firstZ;
+                                const QModelIndex cell = m_heightMapModel.index(row, column);
+                                if (m_heightMapModel.setData(cell, relativeZ, Qt::UserRole)) {
+                                    if (m_smartUi)
+                                        m_smartUi->refreshHeightMapTable();
+                                    updateHeightMapInterpolationDrawer();
+                                }
+                                ++m_probeIndex;
+                            }
+                        }
                     }
-
-                    static double firstZ;
-                    if (m_probeIndex == -1) {
-                        firstZ = z;
-                        z = 0;
-                    } else {
-                        // Calculate delta Z
-                        z -= firstZ;
-
-                        // Calculate table indexes
-                        int row = (m_probeIndex / m_heightMapModel.columnCount());
-                        int column = m_probeIndex - row * m_heightMapModel.columnCount();
-                        if (row % 2) column = m_heightMapModel.columnCount() - 1 - column;
-
-                        // Store Z in table
-                        m_heightMapModel.setData(m_heightMapModel.index(row, column), z, Qt::UserRole);
-                        ui->tblHeightMap->update(m_heightMapModel.index(row, column));
-                        updateHeightMapInterpolationDrawer();
-                    }
-
-                    m_probeIndex++;
                 }
 
                 // Change state query time on check mode on
@@ -6128,11 +6133,8 @@ bool frmMain::updateHeightMapGrid()
     // The native QTableView remains bound to m_heightMapModel. Its reset
     // notification rebuilds the matrix without detaching the live Smart UI view.
     m_heightMapModel.resize(gridPointsX, gridPointsY);
-    if (m_smartUi) {
-        ui->tblHeightMap->setVisible(m_heightMapMode);
-        ui->tblHeightMap->updateGeometry();
-        ui->tblHeightMap->viewport()->update();
-    }
+    if (m_smartUi)
+        m_smartUi->refreshHeightMapTable();
     resizeTableHeightMapSections();
 
     // Update interpolation

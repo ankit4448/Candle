@@ -889,7 +889,7 @@ void frmMain::initSmartUi()
 
     connect(m_smartUi->button("btnJobAbort"), &QPushButton::clicked, this, [this] {
         if (m_smartMotionSequence == SmartMotionAreaCheck ||
-            m_smartMotionSequence == SmartMotionToolChange ||
+            m_smartMotionSequence == SmartMotionToolChangeLift ||
             m_smartToolChangePending || m_smartToolChangeReady) {
             const QString operation = m_smartMotionSequence == SmartMotionAreaCheck
                 ? tr("area check") : tr("tool change");

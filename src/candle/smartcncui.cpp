@@ -917,6 +917,14 @@ void SmartCncUi::setHeightMapModel(QAbstractItemModel *model)
         return;
 
     m_heightMapTable->setModel(model);
+
+    // Apply the stretch mode after the model is attached so every newly
+    // created probing column is sized to the available table width.
+    QHeaderView *horizontalHeader = m_heightMapTable->horizontalHeader();
+    horizontalHeader->setMinimumSectionSize(28);
+    horizontalHeader->setSectionResizeMode(QHeaderView::Stretch);
+    horizontalHeader->resizeSections(QHeaderView::Stretch);
+
     m_heightMapTable->setVisible(true);
     m_heightMapTable->updateGeometry();
     m_heightMapTable->viewport()->update();
@@ -926,6 +934,13 @@ void SmartCncUi::refreshHeightMapTable()
 {
     if (!m_heightMapTable)
         return;
+
+    // Model resets recreate the section layout when the X/Y grid changes.
+    // Reapply the mode so a 10-column grid always fits inside the card.
+    QHeaderView *horizontalHeader = m_heightMapTable->horizontalHeader();
+    horizontalHeader->setMinimumSectionSize(28);
+    horizontalHeader->setSectionResizeMode(QHeaderView::Stretch);
+    horizontalHeader->resizeSections(QHeaderView::Stretch);
 
     m_heightMapTable->updateGeometry();
     m_heightMapTable->viewport()->update();

@@ -224,7 +224,7 @@ void frmMain::initSmartUi()
     QFrame *viewControls = new QFrame(visualizerHost);
     viewControls->setObjectName("visualizerViewControls");
     viewControls->setFrameShape(QFrame::NoFrame);
-    viewControls->setFixedWidth(48);
+    viewControls->setFixedWidth(60);
 
     const QColor visualizerBackground = m_settings->colors("VisualizerBackground");
     QColor normalBorder = visualizerBackground;
@@ -241,8 +241,8 @@ void frmMain::initSmartUi()
         .arg(visualizerBackground.name(), normalBorder.name(), hoverBorder.name()));
 
     QVBoxLayout *viewControlsLayout = new QVBoxLayout(viewControls);
-    viewControlsLayout->setContentsMargins(3, 5, 3, 5);
-    viewControlsLayout->setSpacing(4);
+    viewControlsLayout->setContentsMargins(5, 5, 5, 5);
+    viewControlsLayout->setSpacing(10);
 
     const QList<QToolButton *> viewButtons = {
         ui->cmdFit,
@@ -254,8 +254,8 @@ void frmMain::initSmartUi()
     };
     for (QToolButton *button : viewButtons) {
         button->setParent(viewControls);
-        button->setFixedSize(40, 40);
-        button->setIconSize(QSize(24, 24));
+        button->setFixedSize(50, 50);
+        button->setIconSize(QSize(30, 30));
         viewControlsLayout->addWidget(button, 0, Qt::AlignHCenter);
         button->show();
     }

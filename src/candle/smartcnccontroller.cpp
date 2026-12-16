@@ -478,7 +478,7 @@ void frmMain::initSmartUi()
     connect(m_smartUi->button("btnUnlock"), &QPushButton::clicked, this, [this] {
         const bool connected = m_currentConnection && m_currentConnection->isConnected();
         const bool workflowClear = !m_homing && !m_aborting && !m_reseting &&
-            m_commands.isEmpty() && m_queue.isEmpty() &&
+            smartQueuesHaveOnlyParserQueries(m_commands, m_queue) &&
             !m_heightMapMode && m_smartMotionSequence == SmartMotionNone && !m_smartToolChangePending &&
             !m_smartToolChangeReady && !m_smartProbeTouchOffPending &&
             !m_smartProbeOffsetPending;

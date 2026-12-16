@@ -942,7 +942,7 @@ QLabel[overrided=&quot;false&quot;] {
                          <double>2.000000000000000</double>
                         </property>
                         <property name="maximum">
-                         <double>1000.000000000000000</double>
+                         <double>10.000000000000000</double>
                         </property>
                         <property name="value">
                          <double>2.000000000000000</double>
@@ -1043,7 +1043,7 @@ QLabel[overrided=&quot;false&quot;] {
                          <double>2.000000000000000</double>
                         </property>
                         <property name="maximum">
-                         <double>1000.000000000000000</double>
+                         <double>10.000000000000000</double>
                         </property>
                         <property name="value">
                          <double>2.000000000000000</double>

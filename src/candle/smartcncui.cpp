@@ -153,7 +153,6 @@ SmartCncUi::SmartCncUi(QWidget *parent)
     buildHeader(root);
     buildNavigationAndPages(root);
     setJogSteps(m_jogStepXY, m_jogStepZ);
-    applyTheme(false);
 }
 
 QWidget *SmartCncUi::makeCard(QWidget *parent)
@@ -327,14 +326,6 @@ void SmartCncUi::buildNavigationAndPages(QVBoxLayout *root)
 QWidget *SmartCncUi::buildFilesPage()
 {
     QWidget *page = new QWidget(this);
-    page->setObjectName("smartSettingsPage");
-    page->setAttribute(Qt::WA_StyledBackground, true);
-    page->setObjectName("smartJobPage");
-    page->setAttribute(Qt::WA_StyledBackground, true);
-    page->setObjectName("smartProbePage");
-    page->setAttribute(Qt::WA_StyledBackground, true);
-    page->setObjectName("smartJogPage");
-    page->setAttribute(Qt::WA_StyledBackground, true);
     page->setObjectName("smartFilesPage");
     page->setAttribute(Qt::WA_StyledBackground, true);
     QVBoxLayout *layout = new QVBoxLayout(page);
@@ -384,6 +375,8 @@ QWidget *SmartCncUi::buildFilesPage()
 QWidget *SmartCncUi::buildJogPage()
 {
     QWidget *page = new QWidget(this);
+    page->setObjectName("smartJogPage");
+    page->setAttribute(Qt::WA_StyledBackground, true);
     QHBoxLayout *layout = new QHBoxLayout(page);
     layout->setContentsMargins(10, 8, 10, 8);
     layout->setSpacing(10);
@@ -498,6 +491,8 @@ QWidget *SmartCncUi::buildJogPage()
 QWidget *SmartCncUi::buildProbePage()
 {
     QWidget *page = new QWidget(this);
+    page->setObjectName("smartProbePage");
+    page->setAttribute(Qt::WA_StyledBackground, true);
     QHBoxLayout *layout = new QHBoxLayout(page);
     layout->setContentsMargins(10, 10, 10, 10);
     layout->setSpacing(10);
@@ -680,6 +675,8 @@ QWidget *SmartCncUi::buildProbePage()
 QWidget *SmartCncUi::buildJobPage()
 {
     QWidget *page = new QWidget(this);
+    page->setObjectName("smartJobPage");
+    page->setAttribute(Qt::WA_StyledBackground, true);
     QHBoxLayout *layout = new QHBoxLayout(page);
     layout->setContentsMargins(10, 10, 10, 10);
     layout->setSpacing(10);
@@ -788,6 +785,8 @@ QWidget *SmartCncUi::buildJobPage()
 QWidget *SmartCncUi::buildSettingsPage()
 {
     QWidget *page = new QWidget(this);
+    page->setObjectName("smartSettingsPage");
+    page->setAttribute(Qt::WA_StyledBackground, true);
     QVBoxLayout *layout = new QVBoxLayout(page);
     layout->setContentsMargins(10, 10, 10, 10);
     layout->setSpacing(14);
@@ -1301,6 +1300,26 @@ void SmartCncUi::applyTheme(bool dark)
                                      .arg(axisAccent));
     }
 
+    m_lastStatusStyle.clear();
     updateThemeCardSelection();
     if (m_pages) showPage(m_pages->currentIndex());
+
+    // Re-polish the complete Smart CNC widget tree after changing the
+    // root stylesheet. This prevents child pages/cards from retaining the
+    // previous palette on the first launch.
+    if (style()) {
+        style()->unpolish(this);
+        style()->polish(this);
+    }
+    const QList<QWidget *> themedWidgets = findChildren<QWidget *>();
+    for (QWidget *widget : themedWidgets) {
+        if (!widget)
+            continue;
+        if (widget->style()) {
+            widget->style()->unpolish(widget);
+            widget->style()->polish(widget);
+        }
+        widget->update();
+    }
+    update();
 }

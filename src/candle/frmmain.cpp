@@ -2188,7 +2188,13 @@ void frmMain::onConnectionDataReceived(QString data)
             if (m_aborting) {
                 switch (state) {
                     case DeviceIdle: // Idle
-                        if ((m_senderState == SenderStopped) && m_resetCompleted) {
+                        if (m_senderState == SenderStopping && !m_reseting) {
+                            // Feed hold can arrive after the planner has already
+                            // reached Idle. Reset now to discard any remaining
+                            // sender-side probe commands instead of waiting for
+                            // a Hold status that will never arrive.
+                            grblReset();
+                        } else if ((m_senderState == SenderStopped) && m_resetCompleted) {
                             m_aborting = false;
                             restoreParserState();
                             restoreOffsets();

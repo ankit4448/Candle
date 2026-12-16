@@ -394,7 +394,7 @@ QWidget *SmartCncUi::buildJogPage()
         {"btnJogNW", "↖", 0, 0}, {"btnJogYPlus", "↑\nY+", 0, 1},
         {"btnJogNE", "↗", 0, 2}, {"btnJogZPlus", "↑\nZ+", 0, 3},
         {"btnJogXMinus", "←\nX−", 1, 0}, {"btnJogStop", "STOP", 1, 1},
-        {"btnJogXPlus", "X+\n→", 1, 2}, {"btnJogSafeZ", "Safe Z", 1, 3},
+        {"btnJogXPlus", "X+\n→", 1, 2},
         {"btnJogSW", "↙", 2, 0}, {"btnJogYMinus", "↓\nY−", 2, 1},
         {"btnJogSE", "↘", 2, 2}, {"btnJogZMinus", "↓\nZ−", 2, 3}
     };

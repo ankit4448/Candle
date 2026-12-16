@@ -15,6 +15,8 @@ class QProgressBar;
 class QPushButton;
 class QStackedWidget;
 class QToolButton;
+class QTableView;
+class QAbstractItemModel;
 
 class SmartCncUi : public QWidget
 {
@@ -23,6 +25,8 @@ public:
 
     QWidget *visualizerHost() const;
     QWidget *heightMapHost() const;
+    void setHeightMapModel(QAbstractItemModel *model);
+    void refreshHeightMapTable();
     QPushButton *button(const QString &objectName) const;
     QToolButton *navButton(const QString &objectName) const;
     QComboBox *combo(const QString &objectName) const;
@@ -57,6 +61,7 @@ public:
 private:
     QWidget *m_visualizerHost;
     QWidget *m_heightMapHost;
+    QTableView *m_heightMapTable;
     QStackedWidget *m_pages;
     bool m_dark;
     double m_jogStepXY;

@@ -531,7 +531,7 @@ void frmMain::initSmartUi()
         {"btnProbeSizeX", "PCB size X (mm)", 1.0, 5000.0, 2},
         {"btnProbeSizeY", "PCB size Y (mm)", 1.0, 5000.0, 2},
         {"btnProbePointsX", "Points X (2 to 10)", 2.0, 10.0, 0},
-        {"btnProbePointsY", "Points Y (2 to 8)", 2.0, 8.0, 0},
+        {"btnProbePointsY", "Points Y (2 to 10)", 2.0, 10.0, 0},
         {"btnProbeZTop", "Zt (mm)", 0.01, 100.0, 2},
         {"btnProbeZBottom", "Zb (mm)", -100.0, -0.01, 2},
         {"btnProbeFeed", "Probe feed (mm/min)", 1.0, 5000.0, 0}
@@ -578,7 +578,7 @@ void frmMain::initSmartUi()
         const double originY = toMetric(ui->txtWPosY->value());
 
         if (!qIsFinite(sizeX) || !qIsFinite(sizeY) || sizeX <= 0.0 || sizeY <= 0.0 ||
-            pointsX < 2 || pointsX > 10 || pointsY < 2 || pointsY > 8 ||
+            pointsX < 2 || pointsX > 10 || pointsY < 2 || pointsY > 10 ||
             probeFeed <= 0.0) {
             QMessageBox::warning(this, tr("Probe"),
                 tr("Check PCB size, grid point count and probe feed values."));
@@ -1369,7 +1369,7 @@ void frmMain::updateSmartUi()
         const double pointsX = m_smartUi->numericValue("btnProbePointsX");
         const double pointsY = m_smartUi->numericValue("btnProbePointsY");
         const int countX = qIsFinite(pointsX) ? qBound(2, qRound(pointsX), 10) : 10;
-        const int countY = qIsFinite(pointsY) ? qBound(2, qRound(pointsY), 8) : 8;
+        const int countY = qIsFinite(pointsY) ? qBound(2, qRound(pointsY), 10) : 10;
         totalPoints = countX * countY;
     }
     const int probePercent = totalPoints > 0 ? (probed * 100) / totalPoints : 0;

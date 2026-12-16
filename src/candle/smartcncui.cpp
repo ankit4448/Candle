@@ -640,7 +640,7 @@ QWidget *SmartCncUi::buildProbePage()
     m_heightMapTable->horizontalHeader()->setFixedHeight(32);
     m_heightMapTable->horizontalHeader()->setDefaultAlignment(Qt::AlignCenter);
     m_heightMapTable->verticalHeader()->show();
-    m_heightMapTable->verticalHeader()->setDefaultSectionSize(38);
+    m_heightMapTable->verticalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     m_heightMapTable->verticalHeader()->setFixedWidth(38);
     m_heightMapTable->verticalHeader()->setDefaultAlignment(Qt::AlignCenter);
     m_heightMapTable->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);

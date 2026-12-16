@@ -456,6 +456,10 @@ private:
 
     bool m_heightMapMode;
 
+    // Last GRBL alarm is retained for the Smart machine-status card.
+    QString m_smartAlarmStatus;
+    QString m_smartAlarmMessage;
+
     // Indices
     int m_fileCommandIndex;
     int m_fileProcessedCommandIndex;

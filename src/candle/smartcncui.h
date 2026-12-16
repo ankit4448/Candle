@@ -3,6 +3,7 @@
 
 #include <QWidget>
 #include <QStringList>
+#include <functional>
 
 class QVBoxLayout;
 class QComboBox;
@@ -49,6 +50,8 @@ public:
     void setJobProgress(int percent, const QString &timeText);
     void setJobMetadata(const QString &sizeText, const QString &heightMapText, int buffer);
     void showJobCompleteDialog(const QString &fileName, const QString &elapsed);
+    void setToolChangeHandlers(const std::function<void()> &probeHandler,
+                               const std::function<void()> &resumeHandler);
     void showToolChangeDialog(bool hasJob, const QString &status, bool probed);
     void updateToolChangeDialog(bool hasJob, const QString &status, bool probed);
     void hideToolChangeDialog();
@@ -67,6 +70,8 @@ private:
     double m_jogStepXY;
     double m_jogStepZ;
     QDialog *m_toolChangeDialog;
+    std::function<void()> m_toolChangeProbeHandler;
+    std::function<void()> m_toolChangeResumeHandler;
     QLabel *m_toastLabel;
     QString m_lastStatusStyle;
 

@@ -136,6 +136,7 @@ SmartCncUi::SmartCncUi(QWidget *parent)
     : QWidget(parent),
       m_visualizerHost(nullptr),
       m_heightMapHost(nullptr),
+      m_heightMapTable(nullptr),
       m_pages(nullptr),
       m_dark(false),
       m_jogStepXY(1.0),
@@ -613,8 +614,32 @@ QWidget *SmartCncUi::buildProbePage()
 
     m_heightMapHost = new QWidget(right);
     m_heightMapHost->setObjectName("heightMapHost");
+    m_heightMapHost->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    m_heightMapHost->setMinimumHeight(304);
     QVBoxLayout *mapLayout = new QVBoxLayout(m_heightMapHost);
     mapLayout->setContentsMargins(0, 0, 0, 0);
+    mapLayout->setSpacing(0);
+
+    // Use a dedicated Smart UI view rather than moving Candle's legacy widget.
+    // It displays the exact same HeightMapTableModel used by Candle's native
+    // probing and interpolation pipeline.
+    m_heightMapTable = new QTableView(m_heightMapHost);
+    m_heightMapTable->setObjectName("smartHeightMapTable");
+    m_heightMapTable->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    m_heightMapTable->setMinimumHeight(304);
+    m_heightMapTable->setAlternatingRowColors(true);
+    m_heightMapTable->setShowGrid(true);
+    m_heightMapTable->setGridStyle(Qt::DashLine);
+    m_heightMapTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_heightMapTable->setSelectionMode(QAbstractItemView::NoSelection);
+    m_heightMapTable->setFocusPolicy(Qt::NoFocus);
+    m_heightMapTable->horizontalHeader()->hide();
+    m_heightMapTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    m_heightMapTable->verticalHeader()->hide();
+    m_heightMapTable->verticalHeader()->setDefaultSectionSize(38);
+    m_heightMapTable->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_heightMapTable->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    mapLayout->addWidget(m_heightMapTable, 1);
     rightLayout->addWidget(m_heightMapHost, 1);
 
     QProgressBar *progress = new QProgressBar(right);
@@ -880,6 +905,27 @@ void SmartCncUi::updateThemeCardSelection()
 
 QWidget *SmartCncUi::visualizerHost() const { return m_visualizerHost; }
 QWidget *SmartCncUi::heightMapHost() const { return m_heightMapHost; }
+
+void SmartCncUi::setHeightMapModel(QAbstractItemModel *model)
+{
+    if (!m_heightMapTable)
+        return;
+
+    m_heightMapTable->setModel(model);
+    m_heightMapTable->setVisible(true);
+    m_heightMapTable->updateGeometry();
+    m_heightMapTable->viewport()->update();
+}
+
+void SmartCncUi::refreshHeightMapTable()
+{
+    if (!m_heightMapTable)
+        return;
+
+    m_heightMapTable->updateGeometry();
+    m_heightMapTable->viewport()->update();
+}
+
 QPushButton *SmartCncUi::button(const QString &name) const { return findChild<QPushButton *>(name); }
 QToolButton *SmartCncUi::navButton(const QString &name) const { return findChild<QToolButton *>(name); }
 QComboBox *SmartCncUi::combo(const QString &name) const { return findChild<QComboBox *>(name); }

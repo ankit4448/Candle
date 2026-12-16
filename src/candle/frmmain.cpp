@@ -2718,10 +2718,11 @@ void frmMain::onConnectionDataReceived(QString data)
                 // the serpentine grid from left-to-right, then right-to-left.
                 if (uncomment.contains("G38.2") && m_heightMapMode && ca.tableIndex > -1) {
                     static double firstZ = qQNaN();
+                    // Keep Candle's proven GRBL PRB format parser. GRBL may
+                    // report XYZ or XYZA; the Z field is always the third value.
                     static const QRegExp probeResult(
-                        ".*PRB:([^,]*),([^,]*),([^,:]*)(?:,[^,:]*)?:([01])");
-                    if (probeResult.indexIn(response) != -1 &&
-                        probeResult.cap(4) == "1") {
+                        ".*PRB:([^,]*),([^,]*),([^,:]*)");
+                    if (probeResult.indexIn(response) != -1) {
                         const double machineZ = toMetric(probeResult.cap(3).toDouble());
                         const int columns = m_heightMapModel.columnCount();
                         const int rows = m_heightMapModel.rowCount();

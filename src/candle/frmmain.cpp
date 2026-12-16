@@ -5797,7 +5797,7 @@ void frmMain::resetHeightmap()
 {
     m_heightMapInterpolationDrawer->clear();
 
-    ui->tblHeightMap->setModel(NULL);
+    // Keep the native Smart UI table bound; resize() notifies the view.
     m_heightMapModel.resize(1, 1);
 
     ui->txtHeightMap->clear();
@@ -6135,9 +6135,14 @@ bool frmMain::updateHeightMapGrid()
     int gridPointsX = ui->txtHeightMapGridX->value();
     int gridPointsY = ui->txtHeightMapGridY->value();
 
+    // The native QTableView remains bound to m_heightMapModel. Its reset
+    // notification rebuilds the matrix without detaching the live Smart UI view.
     m_heightMapModel.resize(gridPointsX, gridPointsY);
-    ui->tblHeightMap->setModel(NULL);
-    ui->tblHeightMap->setModel(&m_heightMapModel);
+    if (m_smartUi) {
+        ui->tblHeightMap->setVisible(m_heightMapMode);
+        ui->tblHeightMap->updateGeometry();
+        ui->tblHeightMap->viewport()->update();
+    }
     resizeTableHeightMapSections();
 
     // Update interpolation

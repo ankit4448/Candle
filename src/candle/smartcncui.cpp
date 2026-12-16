@@ -498,7 +498,9 @@ QWidget *SmartCncUi::buildProbePage()
     layout->setSpacing(10);
 
     QFrame *left = qobject_cast<QFrame *>(makeCard(page));
-    left->setFixedWidth(430);
+    // Give the Height Map matrix more horizontal room while keeping the
+    // PROBE page within the fixed 1024 px layout.
+    left->setFixedWidth(350);
     QVBoxLayout *leftLayout = new QVBoxLayout(left);
     leftLayout->setContentsMargins(10, 10, 10, 10);
     leftLayout->setSpacing(8);
@@ -590,7 +592,7 @@ QWidget *SmartCncUi::buildProbePage()
     layout->addWidget(left);
 
     QFrame *right = qobject_cast<QFrame *>(makeCard(page));
-    right->setFixedWidth(468);
+    right->setFixedWidth(548);
     QVBoxLayout *rightLayout = new QVBoxLayout(right);
     rightLayout->setContentsMargins(10, 10, 10, 10);
     rightLayout->setSpacing(8);

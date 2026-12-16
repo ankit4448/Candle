@@ -142,14 +142,22 @@ bool frmMain::smartJogMotionAllowed() const
     }
 
     // GRBL 1.1 accepts consecutive $J commands while already in Jog state.
-    // Keep this control available while only jog commands are outstanding,
-    // but do not mix normal G-code commands into an active jog sequence.
+    // Candle also polls the modal parser state with a read-only $G command.
+    // That harmless query may be awaiting its ACK while the machine is Idle/Jog;
+    // treating it as a motion command makes the Jog buttons flicker disabled.
+    // Permit only $J blocks and this read-only query; all other commands still
+    // lock jogging so normal G-code/workflows cannot be mixed into a jog sequence.
+    const auto isJogOrParserQuery = [](const QString &command) {
+        const QString trimmed = command.trimmed();
+        return trimmed.startsWith("$J=", Qt::CaseInsensitive) ||
+               trimmed.compare("$G", Qt::CaseInsensitive) == 0;
+    };
     for (const CommandAttributes &pending : m_commands) {
-        if (!pending.command.trimmed().startsWith("$J=", Qt::CaseInsensitive))
+        if (!isJogOrParserQuery(pending.command))
             return false;
     }
     for (const CommandQueue &pending : m_queue) {
-        if (!pending.command.trimmed().startsWith("$J=", Qt::CaseInsensitive))
+        if (!isJogOrParserQuery(pending.command))
             return false;
     }
 

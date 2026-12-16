@@ -1,6 +1,9 @@
 #include "smartcncui.h"
 
 #include <QAbstractSpinBox>
+#include <QApplication>
+#include <QPalette>
+#include <QStyleFactory>
 
 #include <QComboBox>
 #include <QDoubleSpinBox>
@@ -1373,6 +1376,51 @@ void SmartCncUi::setHeightMapSummary(const QString &summary, int percent)
 void SmartCncUi::applyTheme(bool dark)
 {
     m_dark = dark;
+
+    // Use one application palette for every Qt-created popup/dialog in Smart CNC.
+    // The Smart UI itself keeps its detailed stylesheet; this palette makes
+    // QMessageBox, QInputDialog, QProgressDialog, QMenu and other standard
+    // Qt popups follow the same selected Light/Dark theme automatically.
+    if (qApp) {
+        if (!qApp->style() ||
+            qApp->style()->objectName().compare("fusion", Qt::CaseInsensitive) != 0) {
+            if (QStyle *fusion = QStyleFactory::create("Fusion"))
+                qApp->setStyle(fusion);
+        }
+
+        const QColor window = dark ? QColor("#0f172a") : QColor("#e9edf2");
+        const QColor surface = dark ? QColor("#1e293b") : QColor("#ffffff");
+        const QColor alternate = dark ? QColor("#273449") : QColor("#f5f7fa");
+        const QColor text = dark ? QColor("#f8fafc") : QColor("#111827");
+        const QColor muted = dark ? QColor("#a5b4c8") : QColor("#4b5563");
+        const QColor border = dark ? QColor("#3b4a61") : QColor("#c3ccd8");
+        const QColor accent = dark ? QColor("#22d3ee") : QColor("#1d4ed8");
+        const QColor accentText = dark ? QColor("#06222a") : QColor("#ffffff");
+        const QColor disabled = dark ? QColor("#64748b") : QColor("#9ca3af");
+
+        QPalette palette;
+        palette.setColor(QPalette::Window, window);
+        palette.setColor(QPalette::WindowText, text);
+        palette.setColor(QPalette::Base, surface);
+        palette.setColor(QPalette::AlternateBase, alternate);
+        palette.setColor(QPalette::ToolTipBase, surface);
+        palette.setColor(QPalette::ToolTipText, text);
+        palette.setColor(QPalette::Text, text);
+        palette.setColor(QPalette::Button, dark ? alternate : surface);
+        palette.setColor(QPalette::ButtonText, text);
+        palette.setColor(QPalette::BrightText, QColor("#ef4444"));
+        palette.setColor(QPalette::Link, accent);
+        palette.setColor(QPalette::Highlight, accent);
+        palette.setColor(QPalette::HighlightedText, accentText);
+        palette.setColor(QPalette::Mid, border);
+        palette.setColor(QPalette::Dark, window);
+        palette.setColor(QPalette::Light, surface);
+        palette.setColor(QPalette::Disabled, QPalette::WindowText, disabled);
+        palette.setColor(QPalette::Disabled, QPalette::Text, disabled);
+        palette.setColor(QPalette::Disabled, QPalette::ButtonText, disabled);
+        qApp->setPalette(palette);
+    }
+
     setStyleSheet(dark ? QString::fromUtf8(kDarkStyle) : QString::fromUtf8(kLightStyle));
 
     const QString axisAccent = dark ? "#22d3ee" : "#1d4ed8";

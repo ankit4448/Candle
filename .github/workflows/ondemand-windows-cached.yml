@@ -46,6 +46,7 @@ jobs:
         path: vcpkg_cache
         key: vcpkg-binary-${{ runner.os }}-${{ env.VCPKG_VERSION }}-${{ env.VCPKG_TARGET_TRIPLET }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
         restore-keys: |
+          vcpkg-packages-v2-${{ runner.os }}-${{ env.VCPKG_VERSION }}-${{ env.VCPKG_TARGET_TRIPLET }}-
           vcpkg-binary-${{ runner.os }}-${{ env.VCPKG_VERSION }}-${{ env.VCPKG_TARGET_TRIPLET }}-
           vcpkg-packages-${{ runner.os }}-
 
@@ -60,9 +61,7 @@ jobs:
         git clone --branch ${{ env.VCPKG_VERSION }} --depth 1 https://github.com/microsoft/vcpkg.git
         ./vcpkg/bootstrap-vcpkg.bat
 
-    # Keep vcpkg manifest installation integrated with CMake. This is the
-    # previously successful path: it restores compiled packages from the
-    # binary cache instead of forcing a separate cold install step.
+    # Keep vcpkg manifest installation integrated with CMake.
     - name: Configure CMake
       run: cmake -B ${{github.workspace}}/build -DCMAKE_INSTALL_PREFIX=${{github.workspace}}/build/MakeDIY -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DCMAKE_TOOLCHAIN_FILE=${{github.workspace}}/vcpkg/scripts/buildsystems/vcpkg.cmake -DVCPKG_TARGET_TRIPLET=${{env.VCPKG_TARGET_TRIPLET}}
 

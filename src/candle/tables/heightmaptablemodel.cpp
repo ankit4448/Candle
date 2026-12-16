@@ -12,24 +12,28 @@ HeightMapTableModel::HeightMapTableModel(QObject *parent) : QAbstractTableModel(
 
 void HeightMapTableModel::resize(int cols, int rows)
 {
-    foreach (QVector<double> row, m_data) row.clear();
+    beginResetModel();
 
     m_data.clear();
-
     for (int i = 0; i < rows; i++) {
         QVector<double> row;
-        for (int j = 0; j < cols; j++) {
+        row.reserve(cols);
+        for (int j = 0; j < cols; j++)
             row.append(qQNaN());
-        }
         m_data.append(row);
     }
+
+    endResetModel();
 }
 
 QVariant HeightMapTableModel::data(const QModelIndex &index, int role) const
 {
-    if (!index.isValid()) return QVariant();
+    if (!index.isValid() || index.row() < 0 || index.column() < 0)
+        return QVariant();
 
-    if (index.row() >= m_data.count() || index.column() >= m_data[0].count()) return QVariant();
+    if (index.row() >= m_data.count() || m_data.isEmpty() ||
+        index.column() >= m_data[index.row()].count())
+        return QVariant();
 
     if (role == Qt::DisplayRole || role == Qt::EditRole) {
         const double value = m_data[index.row()][index.column()];
@@ -49,9 +53,19 @@ QVariant HeightMapTableModel::data(const QModelIndex &index, int role) const
 
 bool HeightMapTableModel::setData(const QModelIndex &index, const QVariant &value, int role)
 {
+    if (!index.isValid() || index.row() < 0 || index.column() < 0 ||
+        index.row() >= m_data.count() ||
+        index.column() >= m_data[index.row()].count())
+        return false;
+
     m_data[index.row()][index.column()] = value.toDouble();
 
-    if (role == Qt::EditRole) emit dataChangedByUserInput();
+    // DisplayRole reads the same stored value, including when the height-map
+    // scanner writes it through UserRole. Notify QTableView for every cell.
+    emit dataChanged(index, index);
+
+    if (role == Qt::EditRole)
+        emit dataChangedByUserInput();
 
     return true;
 }
@@ -74,21 +88,23 @@ bool HeightMapTableModel::removeRow(int row, const QModelIndex &parent)
 
 void HeightMapTableModel::clear()
 {
+    beginResetModel();
     m_data.clear();
+    endResetModel();
 }
 
 int HeightMapTableModel::rowCount(const QModelIndex &parent) const
 {
-    Q_UNUSED(parent)
-
+    if (parent.isValid())
+        return 0;
     return m_data.count();
 }
 
 int HeightMapTableModel::columnCount(const QModelIndex &parent) const
 {
-    Q_UNUSED(parent)
-
-    return m_data[0].count();
+    if (parent.isValid() || m_data.isEmpty())
+        return 0;
+    return m_data.first().count();
 }
 
 QVariant HeightMapTableModel::headerData(int section, Qt::Orientation orientation, int role) const

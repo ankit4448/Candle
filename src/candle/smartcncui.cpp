@@ -1164,6 +1164,7 @@ void SmartCncUi::showJobCompleteDialog(const QString &fileName, const QString &e
     dialog.setObjectName("jobCompleteDialog");
     dialog.setAttribute(Qt::WA_StyledBackground, true);
     dialog.setAutoFillBackground(true);
+    dialog.setPalette(qApp->palette());
     dialog.setWindowModality(Qt::ApplicationModal);
     dialog.setFixedSize(460, 250);
     dialog.setStyleSheet(smartModalStyle(
@@ -1212,6 +1213,7 @@ void SmartCncUi::showToolChangeDialog(bool hasJob, const QString &status, bool p
         dialog->setObjectName("toolChangeDialog");
         dialog->setAttribute(Qt::WA_StyledBackground, true);
         dialog->setAutoFillBackground(true);
+        dialog->setPalette(qApp->palette());
         dialog->setWindowModality(Qt::ApplicationModal);
         dialog->setFixedSize(600, 350);
         dialog->setStyleSheet(smartModalStyle(

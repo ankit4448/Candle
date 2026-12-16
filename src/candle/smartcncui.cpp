@@ -469,7 +469,7 @@ QWidget *SmartCncUi::buildJogPage()
     QPushButton *feed = new QPushButton(right);
     feed->setObjectName("btnJogFeed");
     feed->setMinimumHeight(72);
-    feed->setProperty("numericValue", 295.0);
+    feed->setProperty("numericValue", 300.0);
     feed->setProperty("numericDecimals", 0);
     feed->setToolTip(tr("Tap to edit jog feed in millimetres per minute."));
     QHBoxLayout *feedLayout = new QHBoxLayout(feed);
@@ -479,7 +479,7 @@ QWidget *SmartCncUi::buildJogPage()
     feedLabel->setStyleSheet("font-size:15px; font-weight:400;");
     feedLabel->setAttribute(Qt::WA_TransparentForMouseEvents);
     feedLayout->addWidget(feedLabel, 1);
-    QLabel *feedValue = new QLabel("295", feed);
+    QLabel *feedValue = new QLabel("300", feed);
     feedValue->setObjectName("btnJogFeedValue");
     feedValue->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     feedValue->setStyleSheet("font-size:24px; font-weight:700;");

@@ -1208,9 +1208,6 @@ void frmMain::updateSmartUi()
                 return;
             }
 
-            storeParserState();
-            ui->cmdSpindle->setChecked(false);
-
             QStringList commands;
             commands << QString("G21G91G94M5G0Z%1").arg(liftZ, 0, 'f', 3);
             const QStringList restoreLines = m_storedParserStatus.split('\n');

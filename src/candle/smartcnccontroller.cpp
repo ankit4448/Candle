@@ -262,9 +262,10 @@ void frmMain::initSmartUi()
     viewControlsLayout->addStretch(1);
     visualizerLayout->addWidget(viewControls, 0);
 
-    // The Smart PROBE page owns its own QTableView, bound to Candle's same
-    // height-map model. Keep the legacy ui->tblHeightMap in the hidden desktop
-    // layout so legacy visibility updates cannot hide the Smart table.
+    // Bind both views to Candle's single height-map model. The native desktop
+    // view remains in the hidden legacy layout; the Smart page has its own
+    // dedicated QTableView so legacy visibility updates cannot hide it.
+    ui->tblHeightMap->setModel(&m_heightMapModel);
     m_smartUi->setHeightMapModel(&m_heightMapModel);
 
     // Remove the legacy desktop panels from the customer-facing screen.

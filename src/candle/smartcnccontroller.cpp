@@ -30,6 +30,23 @@
 #include <QVBoxLayout>
 #include <QtMath>
 
+// Candle periodically sends the read-only $G modal-state query. It must
+// not make idle machine controls appear unavailable while GRBL is otherwise idle.
+static bool smartQueuesHaveOnlyParserQueries(
+    const QList<CommandAttributes> &commands,
+    const QList<CommandQueue> &queue)
+{
+    for (const CommandAttributes &pending : commands) {
+        if (pending.command.trimmed().compare("$G", Qt::CaseInsensitive) != 0)
+            return false;
+    }
+    for (const CommandQueue &pending : queue) {
+        if (pending.command.trimmed().compare("$G", Qt::CaseInsensitive) != 0)
+            return false;
+    }
+    return true;
+}
+
 static bool showSmartNumericKeypad(QWidget *parent, const QString &title,
                                        double currentValue, int decimals,
                                        double minimum, double maximum,
@@ -366,7 +383,7 @@ void frmMain::initSmartUi()
         return connected && m_deviceState == DeviceIdle &&
             m_senderState == SenderStopped && !m_sdRun && !ui->cmdHold->isChecked() &&
             !m_homing && !m_aborting && !m_reseting &&
-            m_commands.isEmpty() && m_queue.isEmpty() &&
+            smartQueuesHaveOnlyParserQueries(m_commands, m_queue) &&
             !m_heightMapMode && m_smartMotionSequence == SmartMotionNone &&
             !m_smartToolChangePending && !m_smartToolChangeReady &&
             !m_smartProbeTouchOffPending && !m_smartProbeOffsetPending;
@@ -449,7 +466,7 @@ void frmMain::initSmartUi()
     connect(m_smartUi->button("btnHome"), &QPushButton::clicked, this, [this] {
         const bool connected = m_currentConnection && m_currentConnection->isConnected();
         const bool workflowClear = !m_homing && !m_aborting && !m_reseting &&
-            m_commands.isEmpty() && m_queue.isEmpty() &&
+            smartQueuesHaveOnlyParserQueries(m_commands, m_queue) &&
             !m_heightMapMode && m_smartMotionSequence == SmartMotionNone && !m_smartToolChangePending &&
             !m_smartToolChangeReady && !m_smartProbeTouchOffPending &&
             !m_smartProbeOffsetPending;
@@ -1354,7 +1371,7 @@ void frmMain::updateSmartUi()
     const bool motionBusy = controllerSequenceBusy || m_heightMapMode || smartSequenceBusy;
     const bool manualMotionAllowed = machineIdle &&
         m_senderState == SenderStopped && !m_sdRun &&
-        m_commands.isEmpty() && m_queue.isEmpty() &&
+        smartQueuesHaveOnlyParserQueries(m_commands, m_queue) &&
         !ui->cmdHold->isChecked() && !motionBusy;
 
     if (QPushButton *pause = m_smartUi->button("btnJobPause")) {
@@ -1409,7 +1426,7 @@ void frmMain::updateSmartUi()
     }
 
     const bool workflowClear = !controllerSequenceBusy &&
-        m_commands.isEmpty() && m_queue.isEmpty() &&
+        smartQueuesHaveOnlyParserQueries(m_commands, m_queue) &&
         !m_heightMapMode && m_smartMotionSequence == SmartMotionNone && !m_smartToolChangePending &&
         !m_smartToolChangeReady && !m_smartProbeTouchOffPending &&
         !m_smartProbeOffsetPending;

@@ -1148,6 +1148,14 @@ void SmartCncUi::showJobCompleteDialog(const QString &fileName, const QString &e
     dialog.exec();
 }
 
+void SmartCncUi::setToolChangeHandlers(
+    const std::function<void()> &probeHandler,
+    const std::function<void()> &resumeHandler)
+{
+    m_toolChangeProbeHandler = probeHandler;
+    m_toolChangeResumeHandler = resumeHandler;
+}
+
 void SmartCncUi::showToolChangeDialog(bool hasJob, const QString &status, bool probed)
 {
     if (!m_toolChangeDialog) {
@@ -1194,6 +1202,17 @@ void SmartCncUi::showToolChangeDialog(bool hasJob, const QString &status, bool p
         actions->addWidget(probe, 0, 0);
         actions->addWidget(resume, 0, 1);
         layout->addLayout(actions);
+
+        // These controls are created lazily with the modal dialog. Connect
+        // them here, not during initial Smart UI setup before they exist.
+        connect(probe, &QPushButton::clicked, this, [this] {
+            if (m_toolChangeProbeHandler)
+                m_toolChangeProbeHandler();
+        });
+        connect(resume, &QPushButton::clicked, this, [this] {
+            if (m_toolChangeResumeHandler)
+                m_toolChangeResumeHandler();
+        });
 
         connect(dialog, &QDialog::finished, this, [this, dialog] {
             if (m_toolChangeDialog == dialog)

@@ -663,7 +663,7 @@ void frmMain::initSmartUi()
                 : (m_smartMotionSequence == SmartMotionNone &&
                    !m_smartToolChangePending && !m_smartToolChangeReady));
         if (!senderAllowed || m_sdRun || m_heightMapMode || m_deviceState != DeviceIdle ||
-            !m_commands.isEmpty() || !m_queue.isEmpty() ||
+            !smartQueuesHaveOnlyParserQueries(m_commands, m_queue) ||
             !smartSequenceAllowed || m_smartProbeTouchOffPending || m_smartProbeOffsetPending) {
             QMessageBox::warning(this, tr("Probe Z"),
                 tr("The machine must be in GRBL Idle state before touching off Z."));
@@ -699,7 +699,7 @@ void frmMain::initSmartUi()
             !stillAllowed || m_smartMotionSequence != SmartMotionNone ||
             m_homing || m_aborting || m_reseting ||
             m_sdRun || m_heightMapMode || m_deviceState != DeviceIdle ||
-            !m_commands.isEmpty() || !m_queue.isEmpty() ||
+            !smartQueuesHaveOnlyParserQueries(m_commands, m_queue) ||
             m_smartProbeTouchOffPending || m_smartProbeOffsetPending)
             return;
 
@@ -719,8 +719,47 @@ void frmMain::initSmartUi()
     };
     connect(m_smartUi->button("btnProbeZ"), &QPushButton::clicked,
             this, startSinglePointProbe);
-    connect(m_smartUi->button("btnToolChangeProbe"), &QPushButton::clicked,
-            this, startSinglePointProbe);
+
+    // Change-tool dialog buttons are created lazily; SmartCncUi binds these
+    // handlers when the dialog itself is constructed.
+    m_smartUi->setToolChangeHandlers(startSinglePointProbe, [this] {
+        if (!m_smartToolChangeReady || !m_smartToolChangeProbed) {
+            m_smartUi->showToast(tr("Probe Z before continuing."));
+            return;
+        }
+        if (!m_currentConnection || !m_currentConnection->isConnected()) {
+            m_smartUi->showToast(tr("Reconnect to the GRBL controller before resuming."));
+            return;
+        }
+
+        // A probe command ACK can arrive before the final Z retract has
+        // physically stopped. Resume only once GRBL is Idle and no motion
+        // commands remain (the harmless periodic $G query is allowed).
+        if (m_deviceState != DeviceIdle ||
+            !smartQueuesHaveOnlyParserQueries(m_commands, m_queue) ||
+            m_smartMotionSequence != SmartMotionNone ||
+            m_smartProbeTouchOffPending || m_smartProbeOffsetPending ||
+            m_aborting || m_reseting) {
+            m_smartUi->showToast(
+                tr("Wait for the Z retract to finish and GRBL to report Idle before resuming."));
+            return;
+        }
+
+        const bool resumeJob = m_smartToolChangeHasJob;
+        m_smartUi->hideToolChangeDialog();
+        m_smartToolChangeReady = false;
+        m_smartToolChangePending = false;
+        m_smartToolChangeProbed = false;
+        m_smartToolChangeHasJob = false;
+
+        if (resumeJob) {
+            if (ui->cmdFilePause->isChecked() && ui->cmdFilePause->isEnabled())
+                ui->cmdFilePause->click();
+            else if (m_senderState == SenderPaused || m_senderState == SenderChangingTool)
+                on_cmdFilePause_clicked(false);
+        }
+        updateSmartUi();
+    });
 
     connect(m_smartUi->button("btnProbeCancel"), &QPushButton::clicked, this, [this] {
         if (!m_heightMapMode || m_senderState == SenderStopped ||
@@ -1121,28 +1160,6 @@ void frmMain::initSmartUi()
         m_smartUi->showToast(stillHasJob
             ? tr("Pausing job at a safe point before tool change...")
             : tr("Preparing tool-change position..."));
-        updateSmartUi();
-    });
-
-    connect(m_smartUi->button("btnToolChangeResume"), &QPushButton::clicked, this, [this] {
-        if (!m_smartToolChangeReady || !m_smartToolChangeProbed) {
-            m_smartUi->showToast(tr("Probe Z before continuing."));
-            return;
-        }
-
-        const bool resumeJob = m_smartToolChangeHasJob;
-        m_smartUi->hideToolChangeDialog();
-        m_smartToolChangeReady = false;
-        m_smartToolChangePending = false;
-        m_smartToolChangeProbed = false;
-        m_smartToolChangeHasJob = false;
-
-        if (resumeJob) {
-            if (ui->cmdFilePause->isChecked() && ui->cmdFilePause->isEnabled())
-                ui->cmdFilePause->click();
-            else if (m_senderState == SenderPaused || m_senderState == SenderChangingTool)
-                on_cmdFilePause_clicked(false);
-        }
         updateSmartUi();
     });
 

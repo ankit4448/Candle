@@ -1035,9 +1035,9 @@ void frmMain::initSmartUi()
         }
 
         if (QMessageBox::question(this, tr("Confirm tool change"),
-                tr("Stop the spindle, run the configured GRBL homing cycle, then move XY to the current work zero?\n"
-                   "GRBL will perform its configured switch pull-off. All axes included in the "
-                   "homing configuration may move. Make sure every homing path is clear."),
+                tr("Stop the spindle and raise Z by up to 10 mm to create tool-change clearance?\n"
+                   "No homing cycle or XY movement will run. The lift is limited by the configured "
+                   "Z travel, keeping at least 2 mm from the upper machine limit."),
                 QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
             return;
 
@@ -1191,15 +1191,39 @@ void frmMain::updateSmartUi()
             storeParserState();
             ui->cmdSpindle->setChecked(false);
 
-            // Stop the spindle before homing. Stock GRBL 1.1h provides the
-            // native $H cycle; avoid sending the unsupported $HZ extension.
-            m_smartMotionSequence = SmartMotionToolChangeFullHome;
-            m_smartMotionCompletionCommand = "$H";
+            // Raise Z incrementally for tool clearance. Do not home, touch a
+            // limit switch, or move XY. Clamp the lift to the configured Z travel
+            // and retain a 2 mm margin below the machine's upper Z reference.
+            const double machineZ = toMetric(ui->txtMPosZ->value());
+            const double configuredZBound = m_settings->machineBounds().z();
+            const double upperMachineZ = configuredZBound < 0.0 ? 0.0 : configuredZBound;
+            const double availableZ = upperMachineZ - machineZ;
+            const double liftZ = qMin(10.0, availableZ - 2.0);
+
+            if (!qIsFinite(machineZ) || !qIsFinite(availableZ) || liftZ < 0.5) {
+                m_smartToolChangePending = false;
+                m_smartToolChangeHasJob = false;
+                m_smartUi->showToast(
+                    tr("Tool change cancelled: insufficient known Z clearance. Check machine Z coordinates and configured travel."));
+                return;
+            }
+
+            storeParserState();
+            ui->cmdSpindle->setChecked(false);
+
+            QStringList commands;
+            commands << QString("G21G91G94M5G0Z%1").arg(liftZ, 0, 'f', 3);
+            const QStringList restoreLines = m_storedParserStatus.split('\n');
+            for (const QString &line : restoreLines)
+                if (!line.trimmed().isEmpty())
+                    commands << line.trimmed();
+
+            m_smartMotionSequence = SmartMotionToolChangeLift;
+            m_smartMotionCompletionCommand = commands.last();
             m_smartMotionAwaitingIdle = false;
-            m_homing = true;
-            m_updateSpindleSpeed = true;
-            sendCommands("M5\n$H", -1);
-            m_smartUi->showToast(tr("Spindle stopped. Running the configured GRBL homing cycle..."));
+            sendCommands(commands.join('\n'), -1);
+            m_smartUi->showToast(
+                tr("Spindle stopped. Raising Z by %1 mm for tool clearance...").arg(liftZ, 0, 'f', 1));
         }
     }
 
@@ -1213,28 +1237,15 @@ void frmMain::updateSmartUi()
 
         if (completed == SmartMotionAreaCheck) {
             m_smartUi->showToast(tr("Area check done"));
-        } else if (completed == SmartMotionToolChangeFullHome) {
-            // The configured GRBL homing cycle is complete. Only now move XY
-            // to the active work zero; never continue after an alarm.
-            QStringList commands;
-            commands << "G21G90G94G0X0Y0";
-            const QStringList restoreLines = m_storedParserStatus.split('\n');
-            for (const QString &line : restoreLines)
-                if (!line.trimmed().isEmpty())
-                    commands << line.trimmed();
-
-            m_smartMotionSequence = SmartMotionToolChange;
-            m_smartMotionCompletionCommand = commands.last();
-            m_smartMotionAwaitingIdle = false;
-            sendCommands(commands.join('\n'), -1);
-            m_smartUi->showToast(tr("Z homed. Moving XY to work zero..."));
-        } else if (completed == SmartMotionToolChange) {
+        } else if (completed == SmartMotionToolChangeLift) {
+            // Z-only incremental lift is complete. Keep XY exactly where it was
+            // and show the tool-change dialog; no homing or XY-zero move follows.
             m_smartToolChangePending = false;
             m_smartToolChangeReady = true;
             m_smartToolChangeProbed = false;
             m_smartUi->showToolChangeDialog(
                 m_smartToolChangeHasJob,
-                tr("Change the bit, attach the probe clip, then tap Probe Z."),
+                tr("Z is raised for clearance. Change the bit, attach the probe clip, then tap Probe Z."),
                 false);
         }
     }

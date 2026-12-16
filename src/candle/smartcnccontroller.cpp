@@ -1033,14 +1033,27 @@ void frmMain::initSmartUi()
 
         const double sizeX = upper.x() - lower.x();
         const double sizeY = upper.y() - lower.y();
-        const double safeZ = qMax(10.0, toMetric(ui->txtWPosZ->value()));
+
+        // Lift Z by exactly 10 mm relative to its current machine position.
+        // An absolute work-coordinate Z10 can map to the upper limit when a
+        // G92 or work offset is active, so never use it for this clearance move.
+        const double machineZ = toMetric(ui->txtMPosZ->value());
+        const double configuredZBound = m_settings->machineBounds().z();
+        const double upperMachineZ = configuredZBound < 0.0 ? 0.0 : configuredZBound;
+        const double availableZ = upperMachineZ - machineZ;
+        if (!qIsFinite(machineZ) || !qIsFinite(availableZ) || availableZ < 12.0) {
+            QMessageBox::warning(this, tr("Check area"),
+                tr("Check Area needs 10 mm of upward Z travel plus a 2 mm safety margin. "
+                   "The current position does not have enough verified clearance."));
+            return;
+        }
+
         const QString confirmText = tr(
             "Check the loaded job outline (%1 x %2 mm)?\n"
-            "The spindle will turn off, Z will lift to %3 mm or higher, "
-            "and the tool will trace the XY boundary.\n"
-            "Make sure the work origin and travel area are correct.")
-            .arg(sizeX, 0, 'f', 2).arg(sizeY, 0, 'f', 2)
-            .arg(safeZ, 0, 'f', 2);
+            "The spindle will turn off, Z will lift exactly 10 mm from its current "
+            "machine position, and the tool will trace the XY boundary.\n"
+            "At least 2 mm of clearance from the configured upper Z limit will remain.")
+            .arg(sizeX, 0, 'f', 2).arg(sizeY, 0, 'f', 2);
         if (QMessageBox::question(this, tr("Confirm area check"), confirmText,
                                   QMessageBox::Yes | QMessageBox::No,
                                   QMessageBox::No) != QMessageBox::Yes)
@@ -1051,8 +1064,8 @@ void frmMain::initSmartUi()
 
         storeParserState();
         QStringList commands;
-        commands << "G21G90G94M5"
-                 << QString("G0Z%1").arg(safeZ, 0, 'f', 3)
+        commands << "G21G91G94M5G0Z10"
+                 << "G90"
                  << QString("G0X%1Y%2").arg(lower.x(), 0, 'f', 3).arg(lower.y(), 0, 'f', 3)
                  << QString("G0X%1Y%2").arg(upper.x(), 0, 'f', 3).arg(lower.y(), 0, 'f', 3)
                  << QString("G0X%1Y%2").arg(upper.x(), 0, 'f', 3).arg(upper.y(), 0, 'f', 3)

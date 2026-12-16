@@ -127,6 +127,7 @@ private:
     int m_frames;
     int m_fps;
     int m_targetFps;
+    int m_frameIntervalAccumulator;
     int m_animationFrame;
     int m_vertices;
     QTime m_spendTime;
@@ -174,6 +175,7 @@ protected:
     void wheelEvent(QWheelEvent *we) override;
     void timerEvent(QTimerEvent *) override;
 
+    int nextFrameInterval();
     void updateProjection();
     void updateView();
 };

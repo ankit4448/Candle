@@ -497,8 +497,10 @@ bool frmMain::smartExitBlocked(QString *reason) const
         return true;
     }
 
-    if (connected && m_deviceState != DeviceIdle) {
-        if (reason) *reason = tr("Wait until the GRBL machine status is Idle.");
+    // An Alarm state is stationary/locked; it is safe to close once all
+    // sender and probing sequences have been stopped.
+    if (connected && m_deviceState != DeviceIdle && m_deviceState != DeviceAlarm) {
+        if (reason) *reason = tr("Wait until the GRBL machine status is Idle or Alarm.");
         return true;
     }
 
@@ -1992,6 +1994,43 @@ void frmMain::on_sliProgram_valueChanged(int value)
 
 void frmMain::onConnectionDataReceived(QString data)
 {
+    // Preserve the actual GRBL alarm code and a human-readable explanation.
+    if (data.contains("ALARM:", Qt::CaseInsensitive)) {
+        static QRegExp alarmCode("ALARM:\\s*(\\d+)", Qt::CaseInsensitive);
+        if (alarmCode.indexIn(data) != -1) {
+            const int code = alarmCode.cap(1).toInt();
+            m_smartAlarmStatus = tr("Alarm %1").arg(code);
+            switch (code) {
+            case 1: m_smartAlarmMessage = tr("Hard limit triggered."); break;
+            case 2: m_smartAlarmMessage = tr("Soft limit exceeded."); break;
+            case 3: m_smartAlarmMessage = tr("Reset while motion was active."); break;
+            case 4: m_smartAlarmMessage = tr("Probe was already active before probing. Check probe wiring."); break;
+            case 5: m_smartAlarmMessage = tr("Probe did not contact the workpiece."); break;
+            case 6: m_smartAlarmMessage = tr("Homing was interrupted by reset."); break;
+            case 7: m_smartAlarmMessage = tr("Safety door opened during homing."); break;
+            case 8: m_smartAlarmMessage = tr("Homing pull-off failed."); break;
+            case 9: m_smartAlarmMessage = tr("Homing approach failed."); break;
+            default: m_smartAlarmMessage = tr("GRBL reported alarm code %1.").arg(code); break;
+            }
+        } else {
+            m_smartAlarmStatus = tr("Alarm");
+            m_smartAlarmMessage = data.trimmed();
+        }
+        ui->txtStatus->setText(m_smartAlarmStatus);
+        ui->txtStatus->setStyleSheet("background-color:red; color:white;");
+
+        // Stop any remaining height-map scan commands and return to normal mode.
+        if (m_heightMapMode) {
+            m_commands.clear();
+            m_queue.clear();
+            const bool wasBlocked = ui->cmdHeightMapMode->blockSignals(true);
+            ui->cmdHeightMapMode->setChecked(false);
+            ui->cmdHeightMapMode->blockSignals(wasBlocked);
+            on_cmdHeightMapMode_toggled(false);
+        }
+        updateSmartUi();
+    }
+
     if (m_smartMotionSequence == SmartMotionToolChangeLift &&
         data.contains("ALARM:", Qt::CaseInsensitive)) {
         const QString alarm = data.trimmed();
@@ -2107,8 +2146,14 @@ void frmMain::onConnectionDataReceived(QString data)
             state = m_deviceStatuses.key(stx.cap(1), DeviceUnknown);
 
             // Update status
+            if (state == DeviceIdle) {
+                m_smartAlarmStatus.clear();
+                m_smartAlarmMessage.clear();
+            }
             if (state != m_deviceState) {
-                ui->txtStatus->setText(m_statusCaptions[state]);
+                const QString statusText = state == DeviceAlarm && !m_smartAlarmStatus.isEmpty()
+                    ? m_smartAlarmStatus : m_statusCaptions[state];
+                ui->txtStatus->setText(statusText);
                 ui->txtStatus->setStyleSheet(QString("background-color: %1; color: %2;")
                                                 .arg(m_statusBackColors[state]).arg(m_statusForeColors[state]));
             }
@@ -4828,6 +4873,16 @@ void frmMain::loadPlugins()
 
 void frmMain::grblReset()
 {
+    // A GRBL reset must also leave the dedicated height-map workflow.
+    // Otherwise the sender resets but the UI remains locked in probing mode.
+    if (m_heightMapMode) {
+        const bool wasBlocked = ui->cmdHeightMapMode->blockSignals(true);
+        ui->cmdHeightMapMode->setChecked(false);
+        ui->cmdHeightMapMode->blockSignals(wasBlocked);
+        on_cmdHeightMapMode_toggled(false);
+    }
+    m_probeIndex = -1;
+
     const bool smartProbeWasPending =
         m_smartProbeTouchOffPending || m_smartProbeOffsetPending;
     m_smartProbeTouchOffPending = false;

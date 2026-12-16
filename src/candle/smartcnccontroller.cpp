@@ -1155,6 +1155,14 @@ void frmMain::initSmartUi()
     settings.endGroup();
     m_smartUi->applyTheme(darkTheme);
 
+    // Reapply the persisted theme after the main window has entered its
+    // first event-loop/layout pass, so every Smart page paints consistently
+    // on startup rather than waiting for a manual theme selection.
+    QTimer::singleShot(0, this, [this, darkTheme] {
+        if (m_smartUi)
+            m_smartUi->applyTheme(darkTheme);
+    });
+
     // Poll only the presentation layer; Candle remains the source of truth for machine state.
     QTimer *refresh = new QTimer(this);
     refresh->setInterval(250);

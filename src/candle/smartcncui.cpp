@@ -23,6 +23,8 @@
 #include <QFontMetrics>
 #include <QHeaderView>
 #include <QTableView>
+#include <QTableWidget>
+#include <QAbstractItemView>
 #include <QTimer>
 #include <QSpinBox>
 #include <QSizePolicy>
@@ -107,7 +109,11 @@ QPushButton[danger="true"] { background:#c81e1e; color:#ffffff; border-color:#c8
 QToolButton[nav="true"] { border:0; background:transparent; color:#4b5563; font-size:15px; }
 QToolButton[navActive="true"] { background:#1d4ed8; color:#ffffff; }
 QComboBox, QDoubleSpinBox, QSpinBox { background:#ffffff; color:#111827; border:1px solid #c3ccd8; border-radius:8px; padding:7px; min-height:28px; font-size:16px; }
-QListWidget, QTableView { background:#ffffff; color:#111827; border:1px solid #c3ccd8; border-radius:10px; alternate-background-color:#f5f7fa; font-size:16px; }
+QListWidget, QTableView, QTableWidget { background:#ffffff; color:#111827; border:1px solid #c3ccd8; border-radius:10px; alternate-background-color:#f5f7fa; font-size:16px; }
+QTableWidget#jobFilesTable { border:0; gridline-color:#d6dce5; }
+QHeaderView::section { background:#ffffff; color:#111827; border:0; border-bottom:1px solid #c3ccd8; padding:7px 8px; font-size:17px; font-weight:700; }
+QPushButton[fileDelete="true"] { background:transparent; color:#b91c1c; border:1px solid #c62828; }
+QPushButton[fileDelete="true"]:hover { background:#fff1f2; }
 QProgressBar { background:#eef1f6; border:0; border-radius:7px; min-height:13px; text-align:center; color:#111827; }
 QProgressBar::chunk { background:#1d4ed8; border-radius:7px; }
 )";
@@ -130,7 +136,11 @@ QPushButton[danger="true"] { background:#c81e1e; color:#ffffff; border-color:#c8
 QToolButton[nav="true"] { border:0; background:transparent; color:#a5b4c8; font-size:15px; }
 QToolButton[navActive="true"] { background:#22d3ee; color:#06222a; }
 QComboBox, QDoubleSpinBox, QSpinBox { background:#1e293b; color:#f8fafc; border:1px solid #3b4a61; border-radius:8px; padding:7px; min-height:28px; font-size:16px; }
-QListWidget, QTableView { background:#1e293b; color:#f8fafc; border:1px solid #3b4a61; border-radius:10px; alternate-background-color:#273449; font-size:16px; }
+QListWidget, QTableView, QTableWidget { background:#1e293b; color:#f8fafc; border:1px solid #3b4a61; border-radius:10px; alternate-background-color:#273449; font-size:16px; }
+QTableWidget#jobFilesTable { border:0; gridline-color:#3b4a61; }
+QHeaderView::section { background:#1e293b; color:#f8fafc; border:0; border-bottom:1px solid #3b4a61; padding:7px 8px; font-size:17px; font-weight:700; }
+QPushButton[fileDelete="true"] { background:transparent; color:#fca5a5; border:1px solid #ef4444; }
+QPushButton[fileDelete="true"]:hover { background:#3b2430; }
 QProgressBar { background:#273449; border:0; border-radius:7px; min-height:13px; text-align:center; color:#f8fafc; }
 QProgressBar::chunk { background:#22d3ee; border-radius:7px; }
 )";
@@ -376,42 +386,107 @@ QWidget *SmartCncUi::buildFilesPage()
     layout->setContentsMargins(10, 10, 10, 10);
     layout->setSpacing(10);
 
+    // Storage card reflects the Raspberry Pi filesystem containing CNC/Jobs.
     QFrame *storage = qobject_cast<QFrame *>(makeCard(page));
-    storage->setFixedHeight(84);
-    QHBoxLayout *storageLayout = new QHBoxLayout(storage);
-    storageLayout->setContentsMargins(18, 10, 18, 10);
-    QVBoxLayout *titleLayout = new QVBoxLayout();
-    QLabel *title = new QLabel("G-code files", storage);
-    title->setStyleSheet("font-size:22px; font-weight:700;");
-    QLabel *sub = new QLabel(
-        "TEMPORARY LAPTOP TEST MODE  •  Choose a G-code file from this computer",
-        storage);
-    sub->setProperty("muted", true);
-    titleLayout->addWidget(title);
-    titleLayout->addWidget(sub);
-    storageLayout->addLayout(titleLayout, 1);
+    storage->setFixedHeight(112);
+    QVBoxLayout *storageLayout = new QVBoxLayout(storage);
+    storageLayout->setContentsMargins(18, 9, 18, 8);
+    storageLayout->setSpacing(5);
 
-    QPushButton *addLocalFile = makeButton(
-        "ADD LOCAL FILE", "btnOpenFile", storage, "primary");
-    addLocalFile->setMinimumWidth(190);
-    addLocalFile->setToolTip(
-        "Temporary laptop testing: select a G-code file from this computer "
-        "and load it into MakeDIY. The final Raspberry Pi version will list files "
-        "stored on the Pi.");
-    storageLayout->addWidget(addLocalFile);
+    QHBoxLayout *storageRow = new QHBoxLayout();
+    storageRow->setContentsMargins(0, 0, 0, 0);
+    storageRow->setSpacing(14);
+
+    QVBoxLayout *storageText = new QVBoxLayout();
+    storageText->setContentsMargins(0, 0, 0, 0);
+    storageText->setSpacing(1);
+    QLabel *storageTitle = new QLabel(tr("Storage"), storage);
+    storageTitle->setProperty("muted", true);
+    storageTitle->setStyleSheet("font-size:14px;");
+    QLabel *storageFree = new QLabel(tr("Checking..."), storage);
+    storageFree->setObjectName("lblStorageFree");
+    storageFree->setStyleSheet("font-size:23px; font-weight:800;");
+    storageText->addWidget(storageTitle);
+    storageText->addWidget(storageFree);
+    storageRow->addLayout(storageText, 0);
+
+    QProgressBar *storageBar = new QProgressBar(storage);
+    storageBar->setObjectName("barStorageUsage");
+    storageBar->setRange(0, 100);
+    storageBar->setValue(0);
+    storageBar->setTextVisible(false);
+    storageBar->setMinimumWidth(120);
+    storageBar->setFixedHeight(16);
+    storageRow->addWidget(storageBar, 1);
+
+    QLabel *storageUsed = new QLabel(tr("Storage unavailable"), storage);
+    storageUsed->setObjectName("lblStorageUsed");
+    storageUsed->setProperty("muted", true);
+    storageUsed->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    storageUsed->setMinimumWidth(150);
+    storageUsed->setStyleSheet("font-size:13px;");
+    storageRow->addWidget(storageUsed, 0);
+    storageLayout->addLayout(storageRow, 1);
+
+    QLabel *uploadHint = new QLabel(
+        tr("Wireless upload: Connect laptop/mobile to the Smart-PCB-CNC hotspot. "
+           "Upload page opens automatically; fallback: http://10.42.0.1:8080"),
+        storage);
+    uploadHint->setObjectName("lblWirelessUploadHint");
+    uploadHint->setProperty("muted", true);
+    uploadHint->setWordWrap(false);
+    uploadHint->setStyleSheet("font-size:12px;");
+    storageLayout->addWidget(uploadHint);
     layout->addWidget(storage);
 
     QFrame *listCard = qobject_cast<QFrame *>(makeCard(page));
     QVBoxLayout *listLayout = new QVBoxLayout(listCard);
-    listLayout->setContentsMargins(12, 10, 12, 10);
-    QLabel *recentTitle = new QLabel("Recent programs", listCard);
-    recentTitle->setStyleSheet("font-size:17px; font-weight:700;");
-    listLayout->addWidget(recentTitle);
-    QListWidget *list = new QListWidget(listCard);
-    list->setObjectName("recentFilesList");
-    list->setAlternatingRowColors(true);
-    listLayout->addWidget(list, 1);
-    listLayout->addWidget(makeButton("LOAD SELECTED FILE", "btnLoadRecent", listCard, "primary"));
+    listLayout->setContentsMargins(12, 8, 12, 9);
+    listLayout->setSpacing(5);
+
+    QHBoxLayout *listHeading = new QHBoxLayout();
+    listHeading->setContentsMargins(4, 0, 4, 0);
+    QLabel *filesTitle = new QLabel(tr("Files in CNC / Jobs"), listCard);
+    filesTitle->setStyleSheet("font-size:17px; font-weight:700;");
+    listHeading->addWidget(filesTitle);
+    listHeading->addStretch(1);
+    QPushButton *refresh = makeButton(tr("REFRESH"), "btnRefreshFiles", listCard);
+    refresh->setMinimumSize(112, 42);
+    refresh->setStyleSheet("font-size:14px; font-weight:700;");
+    listHeading->addWidget(refresh);
+    listLayout->addLayout(listHeading);
+
+    QTableWidget *table = new QTableWidget(0, 3, listCard);
+    table->setObjectName("jobFilesTable");
+    table->setHorizontalHeaderLabels({tr("File name"), tr("Size"), tr("Actions")});
+    table->verticalHeader()->hide();
+    table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
+    table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Fixed);
+    table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Fixed);
+    table->setColumnWidth(1, 122);
+    table->setColumnWidth(2, 258);
+    table->horizontalHeader()->setMinimumHeight(40);
+    table->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    table->verticalHeader()->setDefaultSectionSize(72);
+    table->setShowGrid(false);
+    table->setFrameShape(QFrame::NoFrame);
+    table->setSelectionMode(QAbstractItemView::NoSelection);
+    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    table->setFocusPolicy(Qt::NoFocus);
+    table->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    table->setAlternatingRowColors(false);
+    listLayout->addWidget(table, 1);
+
+    QLabel *empty = new QLabel(
+        tr("No G-code files found. Connect a laptop/mobile to the hotspot and upload a job."),
+        listCard);
+    empty->setObjectName("lblJobsEmpty");
+    empty->setProperty("muted", true);
+    empty->setAlignment(Qt::AlignCenter);
+    empty->setWordWrap(true);
+    empty->setMinimumHeight(72);
+    empty->hide();
+    listLayout->addWidget(empty);
     layout->addWidget(listCard, 1);
     return page;
 }
@@ -1355,6 +1430,153 @@ void SmartCncUi::setRecentFiles(const QStringList &paths)
         item->setFlags(Qt::NoItemFlags);
     }
 }
+
+void SmartCncUi::setFileManagerHandlers(
+    const std::function<void(const QString &)> &loadHandler,
+    const std::function<void(const QString &)> &deleteHandler,
+    const std::function<void()> &refreshHandler)
+{
+    m_loadJobFileHandler = loadHandler;
+    m_deleteJobFileHandler = deleteHandler;
+    m_refreshJobFilesHandler = refreshHandler;
+
+    if (QPushButton *refresh = button("btnRefreshFiles")) {
+        connect(refresh, &QPushButton::clicked, this, [this] {
+            if (m_refreshJobFilesHandler)
+                m_refreshJobFilesHandler();
+        });
+    }
+}
+
+void SmartCncUi::setStorageInfo(qint64 totalBytes, qint64 availableBytes)
+{
+    QLabel *freeLabel = findChild<QLabel *>("lblStorageFree");
+    QLabel *usedLabel = findChild<QLabel *>("lblStorageUsed");
+    QProgressBar *bar = findChild<QProgressBar *>("barStorageUsage");
+    if (!freeLabel || !usedLabel || !bar)
+        return;
+
+    if (totalBytes <= 0 || availableBytes < 0) {
+        freeLabel->setText(tr("Storage unavailable"));
+        usedLabel->setText(tr("Check CNC/Jobs storage"));
+        bar->setValue(0);
+        return;
+    }
+
+    const qint64 available = qMin(availableBytes, totalBytes);
+    const qint64 used = qMax<qint64>(0, totalBytes - available);
+    const double gib = 1024.0 * 1024.0 * 1024.0;
+    const QString freeText = QString("%1 GB free").arg(available / gib, 0, 'f', 1);
+    const QString usedText = QString("%1 of %2 GB used")
+        .arg(used / gib, 0, 'f', 1)
+        .arg(totalBytes / gib, 0, 'f', 1);
+    const int percent = qBound(0, qRound((double(used) * 100.0) / double(totalBytes)), 100);
+
+    if (freeLabel->text() != freeText)
+        freeLabel->setText(freeText);
+    if (usedLabel->text() != usedText)
+        usedLabel->setText(usedText);
+    if (bar->value() != percent)
+        bar->setValue(percent);
+}
+
+void SmartCncUi::setJobFiles(const QStringList &paths, const QString &loadedPath,
+                             const QString &activePath, bool actionsEnabled)
+{
+    QTableWidget *table = findChild<QTableWidget *>("jobFilesTable");
+    QLabel *empty = findChild<QLabel *>("lblJobsEmpty");
+    if (!table || !empty)
+        return;
+
+    const QString loadedCanonical = QFileInfo(loadedPath).canonicalFilePath();
+    const QString activeCanonical = QFileInfo(activePath).canonicalFilePath();
+    QString signature = QString("%1|%2|").arg(actionsEnabled ? "1" : "0")
+        .arg(loadedCanonical + activeCanonical);
+    for (const QString &path : paths) {
+        const QFileInfo info(path);
+        signature += info.absoluteFilePath() + "|" +
+            QString::number(info.size()) + "|" +
+            QString::number(info.lastModified().toMSecsSinceEpoch()) + ";";
+    }
+    if (signature == m_lastJobFilesSignature)
+        return;
+    m_lastJobFilesSignature = signature;
+
+    table->setRowCount(0);
+    for (const QString &path : paths) {
+        const QFileInfo info(path);
+        if (!info.exists() || !info.isFile() || info.isSymLink())
+            continue;
+
+        const QString canonical = info.canonicalFilePath();
+        const bool isLoaded = !loadedCanonical.isEmpty() && canonical == loadedCanonical;
+        const bool isActive = !activeCanonical.isEmpty() && canonical == activeCanonical;
+        const int row = table->rowCount();
+        table->insertRow(row);
+        table->setRowHeight(row, 72);
+
+        QWidget *nameCell = new QWidget(table);
+        QVBoxLayout *nameLayout = new QVBoxLayout(nameCell);
+        nameLayout->setContentsMargins(7, 3, 5, 3);
+        nameLayout->setSpacing(1);
+        QLabel *name = new QLabel(info.fileName(), nameCell);
+        name->setStyleSheet("font-size:18px; font-weight:700;");
+        name->setToolTip(info.absoluteFilePath());
+        name->setWordWrap(false);
+        nameLayout->addWidget(name);
+        QLabel *state = new QLabel(isActive ? tr("Running") :
+                                   isLoaded ? tr("Loaded") : QString(), nameCell);
+        state->setProperty("muted", true);
+        state->setStyleSheet(isActive
+            ? "font-size:12px; font-weight:700; color:#dc2626;"
+            : "font-size:12px; font-weight:700; color:#1d4ed8;");
+        state->setVisible(isActive || isLoaded);
+        nameLayout->addWidget(state);
+        table->setCellWidget(row, 0, nameCell);
+
+        QLabel *size = new QLabel(QString("%1 KB").arg(info.size() / 1024.0, 0, 'f', 1), table);
+        size->setAlignment(Qt::AlignCenter);
+        size->setStyleSheet("font:16px 'Consolas','Courier New',monospace;");
+        size->setToolTip(QString::number(info.size()) + tr(" bytes"));
+        table->setCellWidget(row, 1, size);
+
+        QWidget *actions = new QWidget(table);
+        QHBoxLayout *actionsLayout = new QHBoxLayout(actions);
+        actionsLayout->setContentsMargins(2, 4, 2, 4);
+        actionsLayout->setSpacing(8);
+
+        QPushButton *load = makeButton(isLoaded ? tr("Loaded") : tr("Load"),
+                                       "btnLoadJobFile", actions,
+                                       isLoaded ? QString("primary") : QString());
+        load->setMinimumSize(108, 48);
+        load->setEnabled(actionsEnabled && !isLoaded);
+        load->setToolTip(isLoaded ? tr("This file is already loaded") :
+                                   tr("Load this G-code file and return to JOG"));
+        connect(load, &QPushButton::clicked, this, [this, path] {
+            if (m_loadJobFileHandler)
+                m_loadJobFileHandler(path);
+        });
+        actionsLayout->addWidget(load, 1);
+
+        QPushButton *remove = makeButton(tr("Delete"), "btnDeleteJobFile", actions);
+        remove->setProperty("fileDelete", true);
+        remove->setMinimumSize(108, 48);
+        remove->setEnabled(actionsEnabled && !isActive);
+        remove->setToolTip(isActive ? tr("The active CNC job cannot be deleted") :
+                                     tr("Permanently delete this file from CNC/Jobs"));
+        connect(remove, &QPushButton::clicked, this, [this, path] {
+            if (m_deleteJobFileHandler)
+                m_deleteJobFileHandler(path);
+        });
+        actionsLayout->addWidget(remove, 1);
+        table->setCellWidget(row, 2, actions);
+    }
+
+    const bool hasFiles = table->rowCount() > 0;
+    table->setVisible(hasFiles);
+    empty->setVisible(!hasFiles);
+}
+
 
 void SmartCncUi::setSpindleActive(bool active)
 {

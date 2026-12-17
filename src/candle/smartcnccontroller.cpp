@@ -476,10 +476,15 @@ void frmMain::initSmartUi()
         const bool isLoadedFile = !m_programFileName.isEmpty() &&
             QFileInfo(m_programFileName).canonicalFilePath() == target.canonicalFilePath();
         const QString confirmText = isLoadedFile
-            ? tr("Permanently delete \"%1\" from the Raspberry Pi?\n"
-                 "This file is currently loaded. It will also be unloaded from the controller.\n"
-                 "This action cannot be undone.")
-                  .arg(target.fileName())
+            ? (m_fileChanged
+                ? tr("Permanently delete \"%1\" from the Raspberry Pi?\n"
+                     "This file is loaded and will be unloaded. Any unsaved edits will be lost.\n"
+                     "This action cannot be undone.")
+                      .arg(target.fileName())
+                : tr("Permanently delete \"%1\" from the Raspberry Pi?\n"
+                     "This file is currently loaded and will be unloaded.\n"
+                     "This action cannot be undone.")
+                      .arg(target.fileName()))
             : tr("Permanently delete \"%1\" from the Raspberry Pi?\n"
                  "This action cannot be undone.")
                   .arg(target.fileName());
@@ -488,9 +493,6 @@ void frmMain::initSmartUi()
                                   QMessageBox::No) != QMessageBox::Yes)
             return;
 
-        if (isLoadedFile)
-            newFile();
-
         if (!QFile::remove(target.absoluteFilePath())) {
             QMessageBox::critical(this, tr("Delete file"),
                 tr("Could not delete the file. Check CNC/Jobs folder permissions."));
@@ -498,6 +500,9 @@ void frmMain::initSmartUi()
             updateSmartUi();
             return;
         }
+
+        if (isLoadedFile)
+            newFile();
 
         m_smartUi->showToast(tr("Permanently deleted: %1").arg(target.fileName()));
         refreshSmartJobFiles();

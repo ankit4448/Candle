@@ -157,7 +157,7 @@ jobs:
               dependencies = re.sub(rf"\b{re.escape(old)}\b", f"{old} | {new}", dependencies)
 
           dependencies = dependencies + ", libqt5sql5-sqlite"
-          control = "\\n".join([
+          control = "\n".join([
               "Package: smart-pcb-cnc",
               f"Version: {os.environ['PACKAGE_VERSION']}",
               "Section: electronics",
@@ -167,7 +167,7 @@ jobs:
               f"Depends: {dependencies}",
               "Description: Smart PCB CNC controller for Raspberry Pi",
               " Custom Candle-based GRBL controller with touch UI, probing and height-map support.",
-          ]) + "\\n"
+          ]) + "\n"
           with open(sys.argv[1], "w", encoding="utf-8") as output:
               output.write(control)
           PYTHON

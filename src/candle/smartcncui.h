@@ -17,6 +17,7 @@ class QPushButton;
 class QStackedWidget;
 class QToolButton;
 class QTableView;
+class QTableWidget;
 class QAbstractItemModel;
 
 class SmartCncUi : public QWidget
@@ -57,6 +58,13 @@ public:
     void hideToolChangeDialog();
     void showToast(const QString &message);
     void setRecentFiles(const QStringList &paths);
+    void setFileManagerHandlers(
+        const std::function<void(const QString &)> &loadHandler,
+        const std::function<void(const QString &)> &deleteHandler,
+        const std::function<void()> &refreshHandler);
+    void setJobFiles(const QStringList &paths, const QString &loadedPath,
+                     const QString &activePath, bool actionsEnabled);
+    void setStorageInfo(qint64 totalBytes, qint64 availableBytes);
     void setSpindleActive(bool active);
     void setHeightMapSummary(const QString &summary, int percent);
     void applyTheme(bool dark);
@@ -74,6 +82,10 @@ private:
     std::function<void()> m_toolChangeResumeHandler;
     QLabel *m_toastLabel;
     QString m_lastStatusStyle;
+    QString m_lastJobFilesSignature;
+    std::function<void(const QString &)> m_loadJobFileHandler;
+    std::function<void(const QString &)> m_deleteJobFileHandler;
+    std::function<void()> m_refreshJobFilesHandler;
 
     QLabel *makeValueLabel(const QString &name, const QString &value, QWidget *parent);
     QPushButton *makeButton(const QString &text, const QString &name,

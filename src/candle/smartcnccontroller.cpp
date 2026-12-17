@@ -515,8 +515,8 @@ void frmMain::initSmartUi()
     connect(m_smartUi->button("btnPower"), &QPushButton::clicked, this, [this] {
 #if defined(Q_OS_LINUX)
         if (QMessageBox::question(this, tr("Shut down system"),
-                tr("Shut down the Raspberry Pi now?\\n"
-                   "Any active GRBL job or probing sequence will be reset first.\\n"
+                tr("Shut down the Raspberry Pi now?\n"
+                   "Any active GRBL job or probing sequence will be reset first.\n"
                    "Unsaved file edits will be lost. The external CNC motor-driver power supply "
                    "will remain on."),
                 QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)

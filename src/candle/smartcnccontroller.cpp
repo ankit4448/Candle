@@ -709,7 +709,7 @@ void frmMain::initSmartUi()
 
         const double fineFeed = qMax(1.0, feed / 10.0);
         const QString confirmText = tr(
-            "Probe Z down by up to 10 mm at %1 mm/min.\n"
+            "Probe Z down by up to 20 mm at %1 mm/min.\n"
             "After first contact, Z retracts 1 mm and performs a slow confirmation touch "
             "at %2 mm/min, then retracts another 1 mm.\n"
             "Place the %3 mm probe plate on the PCB and attach the probe clip.")
@@ -746,7 +746,7 @@ void frmMain::initSmartUi()
             m_smartUi->updateToolChangeDialog(
                 m_smartToolChangeHasJob, tr("Touching off the new tool..."), false);
 
-        const QString command = QString("G21G91G94G38.2Z-10F%1").arg(feed, 0, 'f', 0);
+        const QString command = QString("G21G91G94G38.2Z-20F%1").arg(feed, 0, 'f', 0);
         sendCommand(command, -1, m_settings->showUICommands());
     };
     connect(m_smartUi->button("btnProbeZ"), &QPushButton::clicked,

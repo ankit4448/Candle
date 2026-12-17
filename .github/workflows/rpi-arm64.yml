@@ -70,8 +70,9 @@ jobs:
 
           test "$(dpkg --print-architecture)" = "arm64"
 
-          PACKAGE_ROOT="${{ github.workspace }}/package-root"
-          PACKAGE_DIR="${{ github.workspace }}/package"
+          : "${GITHUB_WORKSPACE:?GITHUB_WORKSPACE is not set by the runner}"
+          PACKAGE_ROOT="${GITHUB_WORKSPACE}/package-root"
+          PACKAGE_DIR="${GITHUB_WORKSPACE}/package"
           APP_BIN="${PACKAGE_ROOT}/opt/makediy/MakeDIY"
 
           mkdir -p "${PACKAGE_DIR}" "${PACKAGE_ROOT}/DEBIAN"
@@ -202,6 +203,8 @@ jobs:
 
           dpkg-deb --info "${PACKAGE_DIR}/smart-pcb-cnc-rpi-arm64.deb"
           test "$(dpkg-deb -f "${PACKAGE_DIR}/smart-pcb-cnc-rpi-arm64.deb" Architecture)" = "arm64"
+          test -s "${PACKAGE_DIR}/smart-pcb-cnc-rpi-arm64.deb"
+          echo "Verified package is in shared workspace: ${PACKAGE_DIR}/smart-pcb-cnc-rpi-arm64.deb"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v7

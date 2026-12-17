@@ -151,21 +151,23 @@ jobs:
               "libqt5sql5": "libqt5sql5t64",
               "libqt5dbus5": "libqt5dbus5t64",
               "libqt5xml5": "libqt5xml5t64",
+              "libqt5printsupport5": "libqt5printsupport5t64",
           }
           for old, new in renamed.items():
               dependencies = re.sub(rf"\b{re.escape(old)}\b", f"{old} | {new}", dependencies)
 
           dependencies = dependencies + ", libqt5sql5-sqlite"
-          control = f"""Package: smart-pcb-cnc
-          Version: {os.environ["PACKAGE_VERSION"]}
-          Section: electronics
-          Priority: optional
-          Architecture: arm64
-          Maintainer: Smart PCB CNC Project
-          Depends: {dependencies}
-          Description: Smart PCB CNC controller for Raspberry Pi
-           Custom Candle-based GRBL controller with touch UI, probing and height-map support.
-          """
+          control = "\\n".join([
+              "Package: smart-pcb-cnc",
+              f"Version: {os.environ['PACKAGE_VERSION']}",
+              "Section: electronics",
+              "Priority: optional",
+              "Architecture: arm64",
+              "Maintainer: Smart PCB CNC Project",
+              f"Depends: {dependencies}",
+              "Description: Smart PCB CNC controller for Raspberry Pi",
+              " Custom Candle-based GRBL controller with touch UI, probing and height-map support.",
+          ]) + "\\n"
           with open(sys.argv[1], "w", encoding="utf-8") as output:
               output.write(control)
           PYTHON

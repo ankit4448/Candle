@@ -197,6 +197,7 @@ void frmMain::initVariables()
 #endif
 
     m_heightMapMode = false;
+    m_smartProbeContactActive = false;
     m_lastDrawnLineIndex = 0;
     m_fileProcessedCommandIndex = 0;
     m_programLoading = false;
@@ -2113,6 +2114,7 @@ void frmMain::onConnectionDataReceived(QString data)
         static QRegExp probePins("Pn:([^|^>]*)");
         const bool probeContact = probePins.indexIn(data) != -1 &&
                                   probePins.cap(1).contains("P");
+        m_smartProbeContactActive = probeContact;
         if (m_smartUi)
             m_smartUi->setProbeContact(probeContact);
 
@@ -3083,6 +3085,7 @@ void frmMain::onConnectionConnected()
 
 void frmMain::onConnectionDisconnected()
 {
+    m_smartProbeContactActive = false;
     if (m_smartUi)
         m_smartUi->setProbeContact(false);
     updateControlsState();
@@ -6214,17 +6217,35 @@ bool frmMain::updateHeightMapGrid()
     m_probeModel.insertRow(0);
 
     // G94: probe feed is always units/min; do not let a leftover G93 speed it up (issue #730)
+    const double zTop = ui->txtHeightMapGridZTop->value();
+    const double zBottom = ui->txtHeightMapGridZBottom->value();
+    const double retractDistance = zTop - zBottom;
+    // Smart CNC fields are metric. Never let the first rapid move lower the bit
+    // from its current WPos Z to a smaller Zt target before probing starts.
+    const double currentWorkZ = m_smartUi
+        ? toMetric(ui->txtWPosZ->value()) : zTop;
+    const double initialSafeZ = m_smartUi && qIsFinite(currentWorkZ)
+        ? qMax(zTop, currentWorkZ) : zTop;
+
     m_probeModel.setData(m_probeModel.index(m_probeModel.rowCount() - 1, 1), QString("G21G90G94F%1")
                         .arg(ui->txtHeightMapProbeFeed->value()));
     m_probeModel.setData(m_probeModel.index(m_probeModel.rowCount() - 1, 1), QString("G0X%1Y%2")
                         .arg(ui->txtHeightMapOriginX->value())
                         .arg(ui->txtHeightMapOriginY->value()));
     m_probeModel.setData(m_probeModel.index(m_probeModel.rowCount() - 1, 1), QString("G0Z%1")
-                        .arg(ui->txtHeightMapGridZTop->value()));
+                        .arg(initialSafeZ, 0, 'f', 3));
     m_probeModel.setData(m_probeModel.index(m_probeModel.rowCount() - 1, 1), QString("G38.2Z%1")
-                        .arg(ui->txtHeightMapGridZBottom->value()));
-    m_probeModel.setData(m_probeModel.index(m_probeModel.rowCount() - 1, 1), QString("G0Z%1")
-                        .arg(ui->txtHeightMapGridZTop->value()));
+                        .arg(zBottom, 0, 'f', 3));
+    if (m_smartUi) {
+        // Retract by the full top-to-bottom span from the actual contact point.
+        // This is safer than an absolute G0Zt when the board surface varies.
+        m_probeModel.setData(m_probeModel.index(m_probeModel.rowCount() - 1, 1),
+                             QString("G91G0Z%1").arg(retractDistance, 0, 'f', 3));
+        m_probeModel.setData(m_probeModel.index(m_probeModel.rowCount() - 1, 1), QString("G90"));
+    } else {
+        m_probeModel.setData(m_probeModel.index(m_probeModel.rowCount() - 1, 1),
+                             QString("G0Z%1").arg(zTop));
+    }
 
     double x, y;
 
@@ -6235,9 +6256,15 @@ bool frmMain::updateHeightMapGrid()
             m_probeModel.setData(m_probeModel.index(m_probeModel.rowCount() - 1, 1), QString("G0X%1Y%2")
                                  .arg(x, 0, 'f', 3).arg(y, 0, 'f', 3));
             m_probeModel.setData(m_probeModel.index(m_probeModel.rowCount() - 1, 1), QString("G38.2Z%1")
-                                 .arg(ui->txtHeightMapGridZBottom->value()));
-            m_probeModel.setData(m_probeModel.index(m_probeModel.rowCount() - 1, 1), QString("G0Z%1")
-                                 .arg(ui->txtHeightMapGridZTop->value()));
+                                 .arg(zBottom, 0, 'f', 3));
+            if (m_smartUi) {
+                m_probeModel.setData(m_probeModel.index(m_probeModel.rowCount() - 1, 1),
+                                     QString("G91G0Z%1").arg(retractDistance, 0, 'f', 3));
+                m_probeModel.setData(m_probeModel.index(m_probeModel.rowCount() - 1, 1), QString("G90"));
+            } else {
+                m_probeModel.setData(m_probeModel.index(m_probeModel.rowCount() - 1, 1),
+                                     QString("G0Z%1").arg(zTop));
+            }
         }
     }
 

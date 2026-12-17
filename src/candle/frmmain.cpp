@@ -6229,11 +6229,12 @@ bool frmMain::updateHeightMapGrid()
 
     m_probeModel.setData(m_probeModel.index(m_probeModel.rowCount() - 1, 1), QString("G21G90G94F%1")
                         .arg(ui->txtHeightMapProbeFeed->value()));
+    // Raise to the verified clearance height before any XY positioning.
+    m_probeModel.setData(m_probeModel.index(m_probeModel.rowCount() - 1, 1), QString("G0Z%1")
+                        .arg(initialSafeZ, 0, 'f', 3));
     m_probeModel.setData(m_probeModel.index(m_probeModel.rowCount() - 1, 1), QString("G0X%1Y%2")
                         .arg(ui->txtHeightMapOriginX->value())
                         .arg(ui->txtHeightMapOriginY->value()));
-    m_probeModel.setData(m_probeModel.index(m_probeModel.rowCount() - 1, 1), QString("G0Z%1")
-                        .arg(initialSafeZ, 0, 'f', 3));
     m_probeModel.setData(m_probeModel.index(m_probeModel.rowCount() - 1, 1), QString("G38.2Z%1")
                         .arg(zBottom, 0, 'f', 3));
     if (m_smartUi) {

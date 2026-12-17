@@ -455,6 +455,7 @@ private:
     bool m_statusReceived;
 
     bool m_heightMapMode;
+    bool m_smartProbeContactActive;
 
     // Last GRBL alarm is retained for the Smart machine-status card.
     QString m_smartAlarmStatus;

@@ -4,6 +4,10 @@
 
 #include <QComboBox>
 #include <QDoubleSpinBox>
+#include <QDir>
+#include <QFile>
+#include <QStorageInfo>
+#include <QSaveFile>
 #include <QDialog>
 #include <QHeaderView>
 #include <QGridLayout>
@@ -299,23 +303,26 @@ void frmMain::initSmartUi()
         if (tab)
             connect(tab, &QToolButton::clicked, this, [this, i] {
                 showSmartPage(i);
+                if (i == 0)
+                    refreshSmartJobFiles();
             });
     }
 
-    // File selection and loading use Candle's existing parser and model.
-    auto loadRecentProgram = [this](const QString &path) {
-        if (path.isEmpty() || m_senderState != SenderStopped || m_sdRun || m_heightMapMode)
+    // FILE page reads the same managed directory used by the Raspberry Pi upload portal.
+    auto loadProgramFromPath = [this](const QString &path) {
+        if (path.isEmpty() || m_senderState != SenderStopped || m_sdRun || m_heightMapMode ||
+            m_smartMotionSequence != SmartMotionNone || m_smartToolChangePending ||
+            m_smartToolChangeReady || m_smartProbeTouchOffPending ||
+            m_smartProbeOffsetPending || m_homing || m_aborting || m_reseting)
             return;
         if (!saveChanges(false))
             return;
 
         const QFileInfo info(path);
-        if (!info.exists() || !info.isFile()) {
+        if (!info.exists() || !info.isFile() || info.isSymLink()) {
             QMessageBox::warning(this, qApp->applicationDisplayName(),
-                tr("This recent G-code file is no longer available:\n%1").arg(path));
-            m_recentFiles.removeAll(path);
-            updateRecentFilesMenu();
-            updateSmartUi();
+                tr("This G-code file is no longer available in CNC/Jobs:\n%1").arg(path));
+            refreshSmartJobFiles();
             return;
         }
 
@@ -325,57 +332,83 @@ void frmMain::initSmartUi()
         loadFile(path);
         showSmartPage(1);
         updateSmartUi();
+        refreshSmartJobFiles();
     };
 
-    connect(m_smartUi->button("btnOpenFile"), &QPushButton::clicked, this, [this] {
-        if (m_senderState != SenderStopped || m_sdRun || m_heightMapMode)
-            return;
-        if (!saveChanges(false))
-            return;
-
-        const QString fileName = QFileDialog::getOpenFileName(
-            this, tr("Open G-code"), m_lastFolder,
-            tr("G-Code files (*.nc *.ncc *.ngc *.tap *.txt *.gcode);;All files (*.*)"),
-            nullptr, QFileDialog::DontUseNativeDialog);
-        if (fileName.isEmpty())
-            return;
-
-        const QFileInfo info(fileName);
-        if (!info.exists() || !info.isFile()) {
-            QMessageBox::warning(this, qApp->applicationDisplayName(),
-                tr("The selected G-code file is not available:\n%1").arg(fileName));
+    auto deleteJobFile = [this](const QString &path) {
+        if (m_senderState != SenderStopped || m_sdRun || m_heightMapMode ||
+            m_smartMotionSequence != SmartMotionNone || m_smartToolChangePending ||
+            m_smartToolChangeReady || m_smartProbeTouchOffPending ||
+            m_smartProbeOffsetPending || m_homing || m_aborting || m_reseting) {
+            QMessageBox::warning(this, tr("Delete file"),
+                tr("Finish the current CNC, probing or movement operation before deleting files."));
             return;
         }
 
-        m_lastFolder = info.absolutePath();
-        addRecentFile(fileName);
-        updateRecentFilesMenu();
-        loadFile(fileName);
-        showSmartPage(1);
+        const QFileInfo target(path);
+        const QString jobsPath = QDir(smartJobsDirectory()).canonicalPath();
+        if (!target.exists() || !target.isFile() || target.isSymLink() ||
+            jobsPath.isEmpty() || target.canonicalPath() != jobsPath) {
+            QMessageBox::warning(this, tr("Delete file"),
+                tr("The selected file is not a valid file inside CNC/Jobs."));
+            refreshSmartJobFiles();
+            return;
+        }
+
+        QFile marker(smartActiveJobMarkerPath());
+        if (marker.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            const QString activeName = QString::fromUtf8(marker.readAll()).trimmed();
+            marker.close();
+            if (!activeName.isEmpty() && activeName == target.fileName()) {
+                QMessageBox::warning(this, tr("Delete file"),
+                    tr("This file is marked as the active CNC job and cannot be deleted."));
+                refreshSmartJobFiles();
+                return;
+            }
+        }
+
+        const bool isLoadedFile = !m_programFileName.isEmpty() &&
+            QFileInfo(m_programFileName).canonicalFilePath() == target.canonicalFilePath();
+        const QString confirmText = isLoadedFile
+            ? tr("Permanently delete \"%1\" from the Raspberry Pi?\n"
+                 "This file is currently loaded. It will also be unloaded from the controller.\n"
+                 "This action cannot be undone.")
+                  .arg(target.fileName())
+            : tr("Permanently delete \"%1\" from the Raspberry Pi?\n"
+                 "This action cannot be undone.")
+                  .arg(target.fileName());
+        if (QMessageBox::question(this, tr("Confirm permanent delete"), confirmText,
+                                  QMessageBox::Yes | QMessageBox::No,
+                                  QMessageBox::No) != QMessageBox::Yes)
+            return;
+
+        if (isLoadedFile)
+            newFile();
+
+        if (!QFile::remove(target.absoluteFilePath())) {
+            QMessageBox::critical(this, tr("Delete file"),
+                tr("Could not delete the file. Check CNC/Jobs folder permissions."));
+            refreshSmartJobFiles();
+            updateSmartUi();
+            return;
+        }
+
+        m_smartUi->showToast(tr("Permanently deleted: %1").arg(target.fileName()));
+        refreshSmartJobFiles();
         updateSmartUi();
-    });
+    };
 
-    QListWidget *recentFiles = m_smartUi->recentFilesList();
-    if (recentFiles) {
-        connect(recentFiles, &QListWidget::currentRowChanged, this, [this](int row) {
-            QPushButton *load = m_smartUi ? m_smartUi->button("btnLoadRecent") : nullptr;
-            const bool allowed = m_senderState == SenderStopped && !m_sdRun && !m_heightMapMode;
-            if (load)
-                load->setEnabled(allowed && row >= 0);
-        });
-        connect(recentFiles, &QListWidget::itemDoubleClicked, this,
-                [loadRecentProgram](QListWidgetItem *item) {
-            if (item)
-                loadRecentProgram(item->data(Qt::UserRole).toString());
-        });
-    }
+    m_smartUi->setFileManagerHandlers(
+        loadProgramFromPath, deleteJobFile,
+        [this] { refreshSmartJobFiles(); });
+    refreshSmartJobFiles();
 
-    connect(m_smartUi->button("btnLoadRecent"), &QPushButton::clicked, this,
-            [this, loadRecentProgram] {
-        QListWidget *list = m_smartUi->recentFilesList();
-        if (list && list->currentItem())
-            loadRecentProgram(list->currentItem()->data(Qt::UserRole).toString());
-    });
+    // The browser upload service saves atomically into CNC/Jobs. Poll the
+    // directory so uploaded files appear on the touchscreen without a restart.
+    QTimer *jobFilesRefresh = new QTimer(this);
+    jobFilesRefresh->setInterval(2000);
+    connect(jobFilesRefresh, &QTimer::timeout, this, &frmMain::refreshSmartJobFiles);
+    jobFilesRefresh->start();
 
     // Smart UI jog increments and feed are metric, independent of Candle's display units.
     QPushButton *jogFeed = m_smartUi->button("btnJogFeed");

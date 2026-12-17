@@ -133,6 +133,22 @@ jobs:
             SHLIB_ARGS+=("-e${shared_library}")
           done < <(find "${PACKAGE_ROOT}/opt/makediy" -type f -name '*.so' -print0)
 
+          # dpkg-shlibdeps reads binary package metadata from debian/control.
+          # This build creates the final binary control file later under package-root/DEBIAN,
+          # so provide a minimal source-tree control file for dependency scanning.
+          mkdir -p debian
+          cat > debian/control <<'CONTROL'
+          Source: smart-pcb-cnc
+          Section: electronics
+          Priority: optional
+          Maintainer: Smart PCB CNC Project
+
+          Package: smart-pcb-cnc
+          Architecture: arm64
+          Description: Smart PCB CNC controller for Raspberry Pi
+           Custom Candle-based GRBL controller with touch UI, probing and height-map support.
+          CONTROL
+
           SHLIB_DEPENDS="$(dpkg-shlibdeps -O "${SHLIB_ARGS[@]}" | sed -n 's/^shlibs:Depends=//p')"
           if [ -z "${SHLIB_DEPENDS}" ]; then
             echo "dpkg-shlibdeps did not return runtime dependencies."

@@ -2,6 +2,8 @@
 // Copyright 2015-2026 Hayrullin Denis Ravilevich
 
 #include <QFileDialog>
+#include <QDir>
+#include <QFileInfo>
 #include <algorithm>
 #include <functional>
 #include <QTextStream>

@@ -636,6 +636,12 @@ void frmMain::initSmartUi()
                 tr("Machine state changed. Return to Idle and finish other operations before starting probing."));
             return;
         }
+        if (m_smartProbeContactActive) {
+            QMessageBox::warning(this, tr("Probe"),
+                tr("The probe input became active before probing started (Pn:P). "
+                   "Move Z clear of the PCB until the contact indicator turns off, then try again."));
+            return;
+        }
 
         if (QPushButton *apply = m_smartUi->button("btnProbeApply"))
             apply->setText(tr("Apply"));

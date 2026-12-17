@@ -1017,8 +1017,8 @@ void frmMain::on_cmdFileSend_clicked()
 
     // Keep the browser upload portal from deleting the source file while
     // Candle is streaming it to GRBL.
-    if (m_smartUi && !m_heightMapMode && m_currentModel == &m_programModel &&
-        !m_programFileName.isEmpty() && !setSmartActiveJobMarker(m_programFileName)) {
+    if (m_smartUi && !m_heightMapMode && !m_programFileName.isEmpty() &&
+        !setSmartActiveJobMarker(m_programFileName)) {
         QMessageBox::critical(this, tr("Cannot start job"),
             tr("Candle could not protect this file from deletion in the laptop upload portal. "
                "Check write permission for ~/CNC/active_job.txt and try again."));

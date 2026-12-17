@@ -17,6 +17,8 @@ jobs:
   build:
     name: Build Raspberry Pi 64-bit package
     runs-on: ubuntu-22.04-arm
+    env:
+      GIT_DISCOVERY_ACROSS_FILESYSTEM: "1"
     container:
       image: debian:bookworm-slim
 
@@ -45,6 +47,7 @@ jobs:
             qttools5-dev \
             qttools5-dev-tools \
             libqt5websockets5-dev \
+            qtmultimedia5-dev \
             libqt5sql5-sqlite \
             libgl1-mesa-dev \
             libegl1-mesa-dev
@@ -125,7 +128,12 @@ jobs:
 
           chmod 0755 "${PACKAGE_ROOT}/DEBIAN/postinst" "${PACKAGE_ROOT}/DEBIAN/prerm"
 
-          SHLIB_DEPENDS="$(dpkg-shlibdeps -O -e"${APP_BIN}" | sed -n 's/^shlibs:Depends=//p')"
+          SHLIB_ARGS=(-e"${APP_BIN}")
+          while IFS= read -r -d '' shared_library; do
+            SHLIB_ARGS+=("-e${shared_library}")
+          done < <(find "${PACKAGE_ROOT}/opt/makediy" -type f -name '*.so' -print0)
+
+          SHLIB_DEPENDS="$(dpkg-shlibdeps -O "${SHLIB_ARGS[@]}" | sed -n 's/^shlibs:Depends=//p')"
           if [ -z "${SHLIB_DEPENDS}" ]; then
             echo "dpkg-shlibdeps did not return runtime dependencies."
             exit 1
@@ -151,6 +159,7 @@ jobs:
               "libqt5sql5": "libqt5sql5t64",
               "libqt5dbus5": "libqt5dbus5t64",
               "libqt5xml5": "libqt5xml5t64",
+              "libqt5printsupport5": "libqt5printsupport5t64",
               "libqt5printsupport5": "libqt5printsupport5t64",
           }
           for old, new in renamed.items():

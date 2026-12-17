@@ -617,7 +617,7 @@ void frmMain::initSmartUi()
             "Area: %3 x %4 mm from current XY position (%5, %6).\n"
             "Z probe range: %7 to %8 mm at %9 mm/min.\n"
             "Current WPos Z: %10 mm; initial safe Z: %11 mm.\n"
-            "After each touch the tool retracts %12 mm from the contact point before XY travel.\n"
+            "After each touch the tool retracts %12 mm (Zt clearance) from the contact point before XY travel.\n"
             "Make sure the probe clip is connected and the PCB is secured.")
             .arg(pointsX).arg(pointsY)
             .arg(sizeX, 0, 'f', 2).arg(sizeY, 0, 'f', 2)

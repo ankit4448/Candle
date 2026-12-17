@@ -2,6 +2,7 @@
 
 #include <QAbstractSpinBox>
 #include <QApplication>
+#include <QDateTime>
 #include <QPalette>
 #include <QStyleFactory>
 

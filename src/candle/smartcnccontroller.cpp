@@ -182,16 +182,17 @@ bool frmMain::setSmartActiveJobMarker(const QString &filePath)
     }
 
     const QFileInfo jobFile(filePath);
-    const QString jobsCanonical = QDir(smartJobsDirectory()).canonicalPath();
-    if (!jobFile.exists() || !jobFile.isFile() || jobsCanonical.isEmpty()) {
+    if (!jobFile.exists() || !jobFile.isFile()) {
         clearSmartActiveJobMarker();
         return false;
     }
 
+    const QString jobsCanonical = QDir(smartJobsDirectory()).canonicalPath();
     // Only files in the managed CNC/Jobs directory need a browser-side lock.
     // A job opened from another folder must not protect an unrelated file with
-    // the same basename in CNC/Jobs.
-    if (jobFile.canonicalPath() != jobsCanonical) {
+    // the same basename in CNC/Jobs. If Jobs does not exist yet, this is not a
+    // managed-folder job and no marker is required.
+    if (jobsCanonical.isEmpty() || jobFile.canonicalPath() != jobsCanonical) {
         clearSmartActiveJobMarker();
         return true;
     }
@@ -204,6 +205,7 @@ bool frmMain::setSmartActiveJobMarker(const QString &filePath)
     const QByteArray activeName = jobFile.fileName().toUtf8() + '\n';
     if (marker.write(activeName) != activeName.size() || !marker.commit()) {
         marker.cancelWriting();
+        clearSmartActiveJobMarker();
         return false;
     }
     return true;
@@ -1565,19 +1567,6 @@ void frmMain::updateSmartUi()
 
     const int lineCount = qMax(0, m_programModel.rowCount() - 1);
     m_smartUi->setLoadedFile(m_programFileName, lineCount);
-    m_smartUi->setRecentFiles(m_recentFiles);
-
-    const bool fileActionsAllowed =
-        m_senderState == SenderStopped && !m_sdRun && !m_heightMapMode;
-    if (QPushButton *open = m_smartUi->button("btnOpenFile"))
-        open->setEnabled(fileActionsAllowed);
-    if (QPushButton *load = m_smartUi->button("btnLoadRecent")) {
-        QListWidget *list = m_smartUi->recentFilesList();
-        const QListWidgetItem *selected = list ? list->currentItem() : nullptr;
-        const bool hasSelection = selected &&
-            !selected->data(Qt::UserRole).toString().isEmpty();
-        load->setEnabled(fileActionsAllowed && hasSelection);
-    }
 
     m_smartUi->setSpindleActive(ui->cmdSpindle->isChecked());
 

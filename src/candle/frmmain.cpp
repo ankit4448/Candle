@@ -1001,6 +1001,16 @@ void frmMain::on_cmdFileSend_clicked()
 {
     if (m_currentModel->rowCount() == 1) return;
 
+    // Keep the browser upload portal from deleting the source file while
+    // Candle is streaming it to GRBL.
+    if (m_smartUi && !m_heightMapMode && m_currentModel == &m_programModel &&
+        !m_programFileName.isEmpty() && !setSmartActiveJobMarker(m_programFileName)) {
+        QMessageBox::critical(this, tr("Cannot start job"),
+            tr("Candle could not protect this file from deletion in the laptop upload portal. "
+               "Check write permission for ~/CNC/active_job.txt and try again."));
+        return;
+    }
+
     on_cmdFileReset_clicked();
 
     m_startTime.start();
@@ -4889,6 +4899,8 @@ void frmMain::loadPlugins()
 
 void frmMain::grblReset()
 {
+    clearSmartActiveJobMarker();
+
     // A GRBL reset must also leave the dedicated height-map workflow.
     // Otherwise the sender resets but the UI remains locked in probing mode.
     if (m_heightMapMode) {
@@ -6784,7 +6796,9 @@ bool frmMain::isGCodeFile(QString fileName)
           || fileName.endsWith(".ncc", Qt::CaseInsensitive)
           || fileName.endsWith(".ngc", Qt::CaseInsensitive)
           || fileName.endsWith(".tap", Qt::CaseInsensitive)
-          || fileName.endsWith(".gcode", Qt::CaseInsensitive);
+          || fileName.endsWith(".gcode", Qt::CaseInsensitive)
+          || fileName.endsWith(".gc", Qt::CaseInsensitive)
+          || fileName.endsWith(".cnc", Qt::CaseInsensitive);
 }
 
 bool frmMain::isHeightmapFile(QString fileName)
@@ -6815,6 +6829,8 @@ void frmMain::setDeviceState(DeviceState state)
 
 void frmMain::completeTransfer()
 {
+    clearSmartActiveJobMarker();
+
     // Shadow last segment
     GcodeViewParse *parser = m_currentDrawer->viewParser();
     QVector<LineSegment> *list = parser->getLineSegments();

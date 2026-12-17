@@ -163,6 +163,110 @@ static bool showSmartNumericKeypad(QWidget *parent, const QString &title,
     return dialog.exec() == QDialog::Accepted;
 }
 
+QString frmMain::smartJobsDirectory() const
+{
+    return QDir(QDir::homePath()).filePath("CNC/Jobs");
+}
+
+QString frmMain::smartActiveJobMarkerPath() const
+{
+    return QDir(QDir::homePath()).filePath("CNC/active_job.txt");
+}
+
+bool frmMain::setSmartActiveJobMarker(const QString &filePath)
+{
+    const QString markerPath = smartActiveJobMarkerPath();
+    if (filePath.isEmpty()) {
+        clearSmartActiveJobMarker();
+        return true;
+    }
+
+    const QFileInfo jobFile(filePath);
+    const QString jobsCanonical = QDir(smartJobsDirectory()).canonicalPath();
+    if (!jobFile.exists() || !jobFile.isFile() || jobsCanonical.isEmpty()) {
+        clearSmartActiveJobMarker();
+        return false;
+    }
+
+    // Only files in the managed CNC/Jobs directory need a browser-side lock.
+    // A job opened from another folder must not protect an unrelated file with
+    // the same basename in CNC/Jobs.
+    if (jobFile.canonicalPath() != jobsCanonical) {
+        clearSmartActiveJobMarker();
+        return true;
+    }
+
+    QDir().mkpath(QFileInfo(markerPath).absolutePath());
+    QSaveFile marker(markerPath);
+    if (!marker.open(QIODevice::WriteOnly | QIODevice::Text))
+        return false;
+
+    const QByteArray activeName = jobFile.fileName().toUtf8() + '\n';
+    if (marker.write(activeName) != activeName.size() || !marker.commit()) {
+        marker.cancelWriting();
+        return false;
+    }
+    return true;
+}
+
+void frmMain::clearSmartActiveJobMarker()
+{
+    QFile::remove(smartActiveJobMarkerPath());
+}
+
+void frmMain::refreshSmartJobFiles()
+{
+    if (!m_smartUi)
+        return;
+
+    const QString jobsDirectory = smartJobsDirectory();
+    if (!QDir().mkpath(jobsDirectory)) {
+        m_smartUi->setStorageInfo(0, 0);
+        m_smartUi->setJobFiles(QStringList(), m_programFileName, QString(), false);
+        return;
+    }
+
+    QDir jobs(jobsDirectory);
+    const QStringList allowedPatterns = {
+        "*.nc", "*.gcode", "*.ngc", "*.tap", "*.txt", "*.gc", "*.cnc"
+    };
+    const QFileInfoList entries = jobs.entryInfoList(
+        allowedPatterns, QDir::Files | QDir::NoDotAndDotDot, QDir::Time);
+
+    QStringList paths;
+    for (const QFileInfo &entry : entries) {
+        if (entry.exists() && entry.isFile() && !entry.isSymLink())
+            paths.append(entry.absoluteFilePath());
+    }
+
+    QStorageInfo storage(jobs.absolutePath());
+    storage.refresh();
+    if (storage.isValid() && storage.isReady() && storage.bytesTotal() > 0)
+        m_smartUi->setStorageInfo(storage.bytesTotal(), storage.bytesAvailable());
+    else
+        m_smartUi->setStorageInfo(0, 0);
+
+    QString activePath;
+    QFile marker(smartActiveJobMarkerPath());
+    if (marker.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        const QString activeName = QString::fromUtf8(marker.readAll()).trimmed();
+        marker.close();
+        if (!activeName.isEmpty()) {
+            const QFileInfo activeFile(jobs.absoluteFilePath(activeName));
+            if (activeFile.exists() && activeFile.isFile() && !activeFile.isSymLink() &&
+                activeFile.canonicalPath() == jobs.canonicalPath())
+                activePath = activeFile.absoluteFilePath();
+        }
+    }
+
+    const bool actionsEnabled = m_senderState == SenderStopped && !m_sdRun &&
+        !m_heightMapMode && !m_homing && !m_aborting && !m_reseting &&
+        m_smartMotionSequence == SmartMotionNone && !m_smartToolChangePending &&
+        !m_smartToolChangeReady && !m_smartProbeTouchOffPending &&
+        !m_smartProbeOffsetPending;
+    m_smartUi->setJobFiles(paths, m_programFileName, activePath, actionsEnabled);
+}
+
 bool frmMain::smartJogMotionAllowed() const
 {
     const bool connected = m_currentConnection && m_currentConnection->isConnected();

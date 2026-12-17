@@ -19,6 +19,7 @@
 #include <QLayout>
 #include <QMessageBox>
 #include <QProgressBar>
+#include <QProcess>
 #include <QPushButton>
 #include <QSettings>
 #include <QSizePolicy>
@@ -512,19 +513,50 @@ void frmMain::initSmartUi()
         }
     });
     connect(m_smartUi->button("btnPower"), &QPushButton::clicked, this, [this] {
-        QString exitReason;
-        if (smartExitBlocked(&exitReason)) {
-            QMessageBox::warning(this, tr("Cannot exit yet"),
-                tr("The controller cannot close while an operation is active. %1")
-                    .arg(exitReason));
+#if defined(Q_OS_LINUX)
+        if (QMessageBox::question(this, tr("Shut down system"),
+                tr("Shut down the Raspberry Pi now?\\n"
+                   "Any active GRBL job or probing sequence will be reset first.\\n"
+                   "Unsaved file edits will be lost. The external CNC motor-driver power supply "
+                   "will remain on."),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
             return;
+
+        // Unlike normal application close, system shutdown must remain available
+        // during an Alarm or a stuck sender/probing state. Send GRBL soft reset
+        // first so buffered motion is cancelled whenever the controller is connected.
+        if (m_currentConnection && m_currentConnection->isConnected())
+            grblReset();
+
+        saveSettings();
+
+        if (QPushButton *powerButton = m_smartUi->button("btnPower")) {
+            powerButton->setEnabled(false);
+            powerButton->setToolTip(tr("Shutting down system..."));
         }
 
-        if (QMessageBox::question(this, tr("Exit controller"),
-                tr("Close the CNC controller application?\\n"
-                   "The machine power will remain on."),
-                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes)
-            close();
+        // Give the serial driver a short interval to transmit the realtime reset
+        // before asking systemd to power off the Raspberry Pi.
+        QTimer::singleShot(500, this, [this] {
+            QProcess shutdown;
+            shutdown.start("systemctl", QStringList() << "poweroff");
+            if (!shutdown.waitForStarted(2000) || !shutdown.waitForFinished(5000) ||
+                shutdown.exitStatus() != QProcess::NormalExit || shutdown.exitCode() != 0) {
+                QString details = QString::fromLocal8Bit(shutdown.readAllStandardError()).trimmed();
+                if (details.isEmpty())
+                    details = tr("The operating system did not accept the shutdown request.");
+                QMessageBox::critical(this, tr("System shutdown failed"), details);
+                if (QPushButton *powerButton = m_smartUi->button("btnPower")) {
+                    powerButton->setEnabled(true);
+                    powerButton->setToolTip(tr("Shut down system"));
+                }
+            }
+        });
+#else
+        QMessageBox::information(this, tr("System power off"),
+            tr("Full system power-off is available in the Raspberry Pi/Linux build. "
+               "This Windows development build will not shut down your PC."));
+#endif
     });
 
     // Probe controls follow the uploaded PROBE screen: tap a value field to edit it.

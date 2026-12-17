@@ -240,7 +240,7 @@ void SmartCncUi::buildHeader(QVBoxLayout *root)
 
     QPushButton *power = makeButton("", "btnPower", header, "danger");
     power->setFixedSize(56, 52);
-    power->setToolTip("Exit controller");
+    power->setToolTip("Shut down Raspberry Pi");
     power->setIcon(makeSmartIcon("power", Qt::white));
     power->setIconSize(QSize(36, 36));
     power->setStyleSheet("font-size:27px; padding:0;");

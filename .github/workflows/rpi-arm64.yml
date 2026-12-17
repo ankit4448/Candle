@@ -1,0 +1,198 @@
+name: Smart PCB CNC / Raspberry Pi ARM64
+
+on:
+  push:
+    branches:
+      - smart-pcb-cnc-rpi-linux
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: smart-pcb-cnc-rpi-linux-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Raspberry Pi 64-bit package
+    runs-on: ubuntu-22.04-arm
+    container:
+      image: debian:bookworm-slim
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install Linux build dependencies
+        shell: bash
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            cmake \
+            build-essential \
+            git \
+            python3 \
+            python3-pil \
+            dpkg-dev \
+            file \
+            qtbase5-dev \
+            libqt5opengl5-dev \
+            libqt5serialport5-dev \
+            qtscript5-dev \
+            qttools5-dev \
+            qttools5-dev-tools \
+            libqt5websockets5-dev \
+            libqt5sql5-sqlite \
+            libgl1-mesa-dev \
+            libegl1-mesa-dev
+
+      - name: Configure CMake
+        shell: bash
+        run: |
+          cmake -S . -B build-rpi \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/opt/makediy
+
+      - name: Build MakeDIY
+        shell: bash
+        run: cmake --build build-rpi --config Release --parallel 4
+
+      - name: Package ARM64 Debian installer
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test "$(dpkg --print-architecture)" = "arm64"
+
+          PACKAGE_ROOT="${{ github.workspace }}/package-root"
+          PACKAGE_DIR="${{ github.workspace }}/package"
+          APP_BIN="${PACKAGE_ROOT}/opt/makediy/MakeDIY"
+
+          mkdir -p "${PACKAGE_DIR}" "${PACKAGE_ROOT}/DEBIAN"
+          DESTDIR="${PACKAGE_ROOT}" cmake --install build-rpi
+
+          test -x "${APP_BIN}"
+          APP_FILE_INFO="$(file "${APP_BIN}")"
+          echo "${APP_FILE_INFO}"
+          echo "${APP_FILE_INFO}" | grep -q "ARM aarch64"
+
+          LDD_OUTPUT="$(ldd "${APP_BIN}")"
+          echo "${LDD_OUTPUT}"
+          if echo "${LDD_OUTPUT}" | grep -q "not found"; then
+            echo "One or more runtime libraries are missing from the build environment."
+            exit 1
+          fi
+
+          install -D -m 0644 deploy/linux/usr/share/pixmaps/MakeDIY.png \
+            "${PACKAGE_ROOT}/usr/share/icons/hicolor/256x256/apps/smart-pcb-cnc.png"
+
+          install -D -m 0644 /dev/stdin \
+            "${PACKAGE_ROOT}/usr/share/applications/smart-pcb-cnc.desktop" <<'DESKTOP'
+          [Desktop Entry]
+          Name=Smart PCB CNC
+          Comment=GRBL-based PCB CNC controller
+          Exec=/usr/local/bin/makediy
+          Icon=smart-pcb-cnc
+          Terminal=false
+          Type=Application
+          Categories=Science;Engineering;Utility;
+          DESKTOP
+
+          cat > "${PACKAGE_ROOT}/DEBIAN/postinst" <<'POSTINST'
+          #!/bin/sh
+          set -e
+          ln -sfn /opt/makediy/MakeDIY /usr/local/bin/makediy
+          if command -v update-desktop-database >/dev/null 2>&1; then
+              update-desktop-database -q /usr/share/applications || true
+          fi
+          if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+              gtk-update-icon-cache -q /usr/share/icons/hicolor || true
+          fi
+          exit 0
+          POSTINST
+
+          cat > "${PACKAGE_ROOT}/DEBIAN/prerm" <<'PRERM'
+          #!/bin/sh
+          set -e
+          if [ "$(readlink /usr/local/bin/makediy 2>/dev/null || true)" = "/opt/makediy/MakeDIY" ]; then
+              rm -f /usr/local/bin/makediy
+          fi
+          exit 0
+          PRERM
+
+          chmod 0755 "${PACKAGE_ROOT}/DEBIAN/postinst" "${PACKAGE_ROOT}/DEBIAN/prerm"
+
+          SHLIB_DEPENDS="$(dpkg-shlibdeps -O -e"${APP_BIN}" | sed -n 's/^shlibs:Depends=//p')"
+          if [ -z "${SHLIB_DEPENDS}" ]; then
+            echo "dpkg-shlibdeps did not return runtime dependencies."
+            exit 1
+          fi
+          export SHLIB_DEPENDS
+
+          PACKAGE_VERSION="1.0.${{ github.run_number }}"
+          export PACKAGE_VERSION
+          python3 - "${PACKAGE_ROOT}/DEBIAN/control" <<'PYTHON'
+          import os
+          import re
+          import sys
+
+          dependencies = os.environ["SHLIB_DEPENDS"]
+          # Debian Trixie renamed several Qt base runtime packages during the
+          # 64-bit time_t transition. Alternatives support Bookworm and Trixie.
+          renamed = {
+              "libqt5core5a": "libqt5core5t64",
+              "libqt5gui5": "libqt5gui5t64",
+              "libqt5widgets5": "libqt5widgets5t64",
+              "libqt5opengl5": "libqt5opengl5t64",
+              "libqt5network5": "libqt5network5t64",
+              "libqt5sql5": "libqt5sql5t64",
+              "libqt5dbus5": "libqt5dbus5t64",
+              "libqt5xml5": "libqt5xml5t64",
+          }
+          for old, new in renamed.items():
+              dependencies = re.sub(rf"\b{re.escape(old)}\b", f"{old} | {new}", dependencies)
+
+          dependencies = dependencies + ", libqt5sql5-sqlite"
+          control = f"""Package: smart-pcb-cnc
+          Version: {os.environ["PACKAGE_VERSION"]}
+          Section: electronics
+          Priority: optional
+          Architecture: arm64
+          Maintainer: Smart PCB CNC Project
+          Depends: {dependencies}
+          Description: Smart PCB CNC controller for Raspberry Pi
+           Custom Candle-based GRBL controller with touch UI, probing and height-map support.
+          """
+          with open(sys.argv[1], "w", encoding="utf-8") as output:
+              output.write(control)
+          PYTHON
+
+          dpkg-deb --build --root-owner-group "${PACKAGE_ROOT}" \
+            "${PACKAGE_DIR}/smart-pcb-cnc-rpi-arm64.deb"
+
+          dpkg-deb --info "${PACKAGE_DIR}/smart-pcb-cnc-rpi-arm64.deb"
+          test "$(dpkg-deb -f "${PACKAGE_DIR}/smart-pcb-cnc-rpi-arm64.deb" Architecture)" = "arm64"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: smart-pcb-cnc-rpi-arm64-${{ github.sha }}
+          path: package/smart-pcb-cnc-rpi-arm64.deb
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish latest Raspberry Pi installer
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: rpi-build-${{ github.run_number }}
+          name: Smart PCB CNC - Raspberry Pi build ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          files: package/smart-pcb-cnc-rpi-arm64.deb
+          fail_on_unmatched_files: true
+          generate_release_notes: false
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

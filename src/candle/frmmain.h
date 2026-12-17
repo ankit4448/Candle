@@ -509,6 +509,11 @@ private:
     void updateSmartUi();
     bool smartJogMotionAllowed() const;
     bool smartExitBlocked(QString *reason = nullptr) const;
+    QString smartJobsDirectory() const;
+    QString smartActiveJobMarkerPath() const;
+    bool setSmartActiveJobMarker(const QString &filePath);
+    void clearSmartActiveJobMarker();
+    void refreshSmartJobFiles();
     void initDrawers();
     void initProgramTable();
     void initScriptWrapper();

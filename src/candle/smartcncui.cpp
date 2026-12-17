@@ -388,7 +388,7 @@ QWidget *SmartCncUi::buildFilesPage()
 
     // Storage card reflects the Raspberry Pi filesystem containing CNC/Jobs.
     QFrame *storage = qobject_cast<QFrame *>(makeCard(page));
-    storage->setFixedHeight(112);
+    storage->setFixedHeight(100);
     QVBoxLayout *storageLayout = new QVBoxLayout(storage);
     storageLayout->setContentsMargins(18, 9, 18, 8);
     storageLayout->setSpacing(5);
@@ -467,7 +467,9 @@ QWidget *SmartCncUi::buildFilesPage()
     table->setColumnWidth(2, 258);
     table->horizontalHeader()->setMinimumHeight(40);
     table->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-    table->verticalHeader()->setDefaultSectionSize(72);
+    table->horizontalHeaderItem(1)->setTextAlignment(Qt::AlignCenter);
+    table->horizontalHeaderItem(2)->setTextAlignment(Qt::AlignCenter);
+    table->verticalHeader()->setDefaultSectionSize(60);
     table->setShowGrid(false);
     table->setFrameShape(QFrame::NoFrame);
     table->setSelectionMode(QAbstractItemView::NoSelection);
@@ -1491,7 +1493,7 @@ void SmartCncUi::setJobFiles(const QStringList &paths, const QString &loadedPath
     const QString loadedCanonical = QFileInfo(loadedPath).canonicalFilePath();
     const QString activeCanonical = QFileInfo(activePath).canonicalFilePath();
     QString signature = QString("%1|%2|").arg(actionsEnabled ? "1" : "0")
-        .arg(loadedCanonical + activeCanonical);
+        .arg(loadedCanonical + "|" + activeCanonical);
     for (const QString &path : paths) {
         const QFileInfo info(path);
         signature += info.absoluteFilePath() + "|" +
@@ -1513,7 +1515,7 @@ void SmartCncUi::setJobFiles(const QStringList &paths, const QString &loadedPath
         const bool isActive = !activeCanonical.isEmpty() && canonical == activeCanonical;
         const int row = table->rowCount();
         table->insertRow(row);
-        table->setRowHeight(row, 72);
+        table->setRowHeight(row, 60);
 
         QWidget *nameCell = new QWidget(table);
         QVBoxLayout *nameLayout = new QVBoxLayout(nameCell);
@@ -1529,7 +1531,8 @@ void SmartCncUi::setJobFiles(const QStringList &paths, const QString &loadedPath
         state->setProperty("muted", true);
         state->setStyleSheet(isActive
             ? "font-size:12px; font-weight:700; color:#dc2626;"
-            : "font-size:12px; font-weight:700; color:#1d4ed8;");
+            : QString("font-size:12px; font-weight:700; color:%1;")
+                  .arg(m_dark ? "#22d3ee" : "#1d4ed8"));
         state->setVisible(isActive || isLoaded);
         nameLayout->addWidget(state);
         table->setCellWidget(row, 0, nameCell);
@@ -1548,7 +1551,7 @@ void SmartCncUi::setJobFiles(const QStringList &paths, const QString &loadedPath
         QPushButton *load = makeButton(isLoaded ? tr("Loaded") : tr("Load"),
                                        "btnLoadJobFile", actions,
                                        isLoaded ? QString("primary") : QString());
-        load->setMinimumSize(108, 48);
+        load->setMinimumSize(104, 48);
         load->setEnabled(actionsEnabled && !isLoaded);
         load->setToolTip(isLoaded ? tr("This file is already loaded") :
                                    tr("Load this G-code file and return to JOG"));
@@ -1560,7 +1563,11 @@ void SmartCncUi::setJobFiles(const QStringList &paths, const QString &loadedPath
 
         QPushButton *remove = makeButton(tr("Delete"), "btnDeleteJobFile", actions);
         remove->setProperty("fileDelete", true);
-        remove->setMinimumSize(108, 48);
+        if (remove->style()) {
+            remove->style()->unpolish(remove);
+            remove->style()->polish(remove);
+        }
+        remove->setMinimumSize(104, 48);
         remove->setEnabled(actionsEnabled && !isActive);
         remove->setToolTip(isActive ? tr("The active CNC job cannot be deleted") :
                                      tr("Permanently delete this file from CNC/Jobs"));

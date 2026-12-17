@@ -1001,6 +1001,20 @@ void frmMain::on_cmdFileSend_clicked()
 {
     if (m_currentModel->rowCount() == 1) return;
 
+    // A laptop can delete an idle, loaded file through the upload portal.
+    // Never start from a stale in-memory copy whose managed source is gone.
+    if (m_smartUi && !m_heightMapMode && !m_programFileName.isEmpty()) {
+        const QFileInfo programFile(m_programFileName);
+        const QString jobsPath = QDir(smartJobsDirectory()).canonicalPath();
+        if (!jobsPath.isEmpty() && programFile.absolutePath() == jobsPath &&
+            (!programFile.exists() || !programFile.isFile())) {
+            QMessageBox::warning(this, tr("Job file missing"),
+                tr("The loaded file was removed from CNC/Jobs. Refresh the FILE page "
+                   "and load an available file before starting a job."));
+            return;
+        }
+    }
+
     // Keep the browser upload portal from deleting the source file while
     // Candle is streaming it to GRBL.
     if (m_smartUi && !m_heightMapMode && m_currentModel == &m_programModel &&
@@ -4899,8 +4913,6 @@ void frmMain::loadPlugins()
 
 void frmMain::grblReset()
 {
-    clearSmartActiveJobMarker();
-
     // A GRBL reset must also leave the dedicated height-map workflow.
     // Otherwise the sender resets but the UI remains locked in probing mode.
     if (m_heightMapMode) {
@@ -4932,6 +4944,7 @@ void frmMain::grblReset()
     }
 
     m_currentConnection->send("\x18");
+    clearSmartActiveJobMarker();
 
     setSenderState(SenderStopped);
     setDeviceState(DeviceUnknown);

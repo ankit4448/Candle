@@ -575,6 +575,12 @@ void frmMain::initSmartUi()
                 tr("The machine must be connected, in GRBL Idle state, and outside any active job, probe, or movement workflow."));
             return;
         }
+        if (m_smartProbeContactActive) {
+            QMessageBox::warning(this, tr("Probe"),
+                tr("GRBL reports that the probe input is already active (Pn:P). "
+                   "Move Z up until the probe-contact indicator turns off, then start the height map."));
+            return;
+        }
         const double sizeX = m_smartUi->numericValue("btnProbeSizeX");
         const double sizeY = m_smartUi->numericValue("btnProbeSizeY");
         const double zTop = m_smartUi->numericValue("btnProbeZTop");
@@ -584,7 +590,13 @@ void frmMain::initSmartUi()
         const int pointsY = qRound(m_smartUi->numericValue("btnProbePointsY"));
         const double originX = toMetric(ui->txtWPosX->value());
         const double originY = toMetric(ui->txtWPosY->value());
+        const double currentWorkZ = toMetric(ui->txtWPosZ->value());
 
+        if (!qIsFinite(currentWorkZ)) {
+            QMessageBox::warning(this, tr("Probe"),
+                tr("GRBL has not reported a valid work-coordinate Z position. Wait for a fresh position update before probing."));
+            return;
+        }
         if (!qIsFinite(sizeX) || !qIsFinite(sizeY) || sizeX <= 0.0 || sizeY <= 0.0 ||
             pointsX < 2 || pointsX > 10 || pointsY < 2 || pointsY > 10 ||
             probeFeed <= 0.0) {
@@ -598,16 +610,22 @@ void frmMain::initSmartUi()
             return;
         }
 
+        const double initialSafeZ = qMax(zTop, currentWorkZ);
+        const double retractDistance = zTop - zBottom;
         const QString confirmText = tr(
             "Start PCB height-map probing (%1 x %2 points)?\n"
             "Area: %3 x %4 mm from current XY position (%5, %6).\n"
-            "Z travel: %7 to %8 mm at %9 mm/min.\n"
+            "Z probe range: %7 to %8 mm at %9 mm/min.\n"
+            "Current WPos Z: %10 mm; initial safe Z: %11 mm.\n"
+            "After each touch the tool retracts %12 mm from the contact point before XY travel.\n"
             "Make sure the probe clip is connected and the PCB is secured.")
             .arg(pointsX).arg(pointsY)
             .arg(sizeX, 0, 'f', 2).arg(sizeY, 0, 'f', 2)
             .arg(originX, 0, 'f', 2).arg(originY, 0, 'f', 2)
             .arg(zTop, 0, 'f', 2).arg(zBottom, 0, 'f', 2)
-            .arg(probeFeed, 0, 'f', 0);
+            .arg(probeFeed, 0, 'f', 0)
+            .arg(currentWorkZ, 0, 'f', 2).arg(initialSafeZ, 0, 'f', 2)
+            .arg(retractDistance, 0, 'f', 2);
         if (QMessageBox::question(this, tr("Confirm probing"), confirmText,
                                   QMessageBox::Yes | QMessageBox::No,
                                   QMessageBox::No) != QMessageBox::Yes)

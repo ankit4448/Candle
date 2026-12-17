@@ -6219,7 +6219,10 @@ bool frmMain::updateHeightMapGrid()
     // G94: probe feed is always units/min; do not let a leftover G93 speed it up (issue #730)
     const double zTop = ui->txtHeightMapGridZTop->value();
     const double zBottom = ui->txtHeightMapGridZBottom->value();
-    const double retractDistance = zTop - zBottom;
+    // Zt is the requested clearance above the actual contact point.
+    // Retract by Zt itself, not by the full Zt-to-Zb probe span, to avoid
+    // commanding unnecessary upward travel near the machine's Z limit.
+    const double retractDistance = zTop;
     // Smart CNC fields are metric. Never let the first rapid move lower the bit
     // from its current WPos Z to a smaller Zt target before probing starts.
     const double currentWorkZ = m_smartUi

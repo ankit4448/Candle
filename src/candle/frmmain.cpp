@@ -49,6 +49,40 @@
 #include "connections/serialportconnection.h"
 #include "connections/telnetconnection.h"
 #include "connections/websocketconnection.h"
+#include <QSerialPortInfo>
+
+#ifdef Q_OS_LINUX
+// Identify the dedicated Smart PCB CNC FTDI adapter by USB identity, not by
+// /dev/ttyUSB numbering. This keeps reconnects safe when the adapter is moved
+// between the Raspberry Pi's USB sockets.
+static QString detectSmartCncSerialPort()
+{
+    QString detectedPort;
+
+    const auto ports = QSerialPortInfo::availablePorts();
+    for (const QSerialPortInfo &portInfo : ports)
+    {
+        if (!portInfo.hasVendorIdentifier() || !portInfo.hasProductIdentifier())
+            continue;
+
+        if (portInfo.vendorIdentifier() != 0x0403 ||
+            portInfo.productIdentifier() != 0x6001 ||
+            portInfo.serialNumber().trimmed() != QStringLiteral("A5069RR4"))
+            continue;
+
+        // Refuse an ambiguous match rather than connecting to an arbitrary port.
+        if (!detectedPort.isEmpty())
+        {
+            qWarning() << "Multiple Smart PCB CNC FTDI adapters detected; skipping auto-connect.";
+            return QString();
+        }
+
+        detectedPort = portInfo.portName();
+    }
+
+    return detectedPort;
+}
+#endif
 
 frmMain::frmMain(QWidget *parent) : QMainWindow(parent), ui(new Ui::frmMain)
 {
@@ -3121,6 +3155,19 @@ void frmMain::onTimerConnection()
 {
     if (m_currentConnection && !m_currentConnection->isConnected())
     {
+#ifdef Q_OS_LINUX
+        if (auto serialPortConnection = qobject_cast<SerialPortConnection*>(m_currentConnection))
+        {
+            const QString detectedPort = detectSmartCncSerialPort();
+            // Wait for the known controller adapter instead of repeatedly
+            // opening a stale /dev/ttyUSB name or another serial device.
+            if (detectedPort.isEmpty())
+                return;
+
+            if (serialPortConnection->portName() != detectedPort)
+                serialPortConnection->setPortName(detectedPort);
+        }
+#endif
         m_currentConnection->connect();
     }
     else if (!m_homing/* && !m_reseting*/ && !ui->cmdHold->isChecked() && m_queue.length() == 0)
@@ -4635,6 +4682,15 @@ void frmMain::applySettings()
         }").arg(qRound(consoleButtonSize * 0.6)));
 
     // Apply connection settings
+#ifdef Q_OS_LINUX
+    if (m_settings->connectionType() == ConnectionType::SerialPort)
+    {
+        // The controller may enumerate as ttyUSB0 or ttyUSB1 depending on
+        // which Raspberry Pi USB socket is used. Resolve it by USB identity.
+        m_settings->setPort(detectSmartCncSerialPort());
+    }
+#endif
+
     bool newConnectionCreated = false;
     bool connectionSettingsChanged = false;
 

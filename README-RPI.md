@@ -147,7 +147,73 @@ If the USB drive is removed during a copy, the temporary destination is cancelle
 
 The ARM64 package includes the `udisks2` and `util-linux` runtime dependencies. Mount/eject authorization depends on the Raspberry Pi desktop session and its PolicyKit configuration. Do not launch MakeDIY with `sudo`.
 
-## 8. Updating after future customizations
+## 8. Maintenance Mode: first-time password provisioning
+
+The Maintenance button is available under **Settings**. The authentication backend is a separate root-owned systemd service; the Qt interface does not store the engineer password or its hash.
+
+### First-time setup
+
+After installing the package, add the Raspberry Pi desktop user to the authentication socket group (the online installer does this for the invoking user):
+
+```bash
+sudo usermod -aG smartpcb-maintenance "$USER"
+```
+
+Sign out of Raspberry Pi OS and sign in again, or reboot, so the new group membership applies to the desktop session.
+
+Run the one-time provisioning utility from Terminal:
+
+```bash
+sudo /usr/sbin/smart-pcb-cnc-maintenance-setup
+```
+
+At both hidden prompts, enter the initial engineer password selected by the machine owner exactly, then confirm it. Keyboard input is not echoed. Do not put the password in the command, shell history, environment variables, or a text file.
+
+The provisioner generates a fresh 32-byte random salt and stores only a PBKDF2-HMAC-SHA256 hash (600,000 iterations) in:
+
+```
+/etc/smart-pcb-cnc/maintenance-auth.json
+```
+
+The directory is root-owned with mode `0700`; the hash file is root-owned with mode `0600`. The authentication service checks these permissions and fails closed if they are weakened. The service stores failed-attempt counters separately under `/var/lib/smart-pcb-cnc/`; five incorrect attempts within 15 minutes trigger a 15-minute lockout for that Linux user. Passwords are not written to application or service logs.
+
+Check provisioning and service permissions:
+
+```bash
+systemctl status smart-pcb-cnc-maintenance-auth.service
+sudo stat -c '%U:%G %a %n' /etc/smart-pcb-cnc /etc/smart-pcb-cnc/maintenance-auth.json
+id -nG
+```
+
+Expected ownership/modes are `root:root 700` for the directory and `root:root 600` for the JSON hash file.
+
+To replace the password later, use the root-only provisioner:
+
+```bash
+sudo /usr/sbin/smart-pcb-cnc-maintenance-setup --replace
+```
+
+### Entering and leaving Maintenance Mode
+
+1. In MakeDIY, open **Settings → MAINTENANCE**.
+2. Confirm that the CNC is idle, the spindle is OFF, and no job, homing, probing, area-check, or tool-change sequence is active.
+3. Enter the engineer password in the masked prompt.
+4. After backend verification, MakeDIY closes cleanly and exposes the Raspberry Pi desktop. The GRBL serial connection is closed; this does not switch off the external motor-driver power supply.
+5. On the desktop, launch **Return to Smart PCB CNC (Engineer)** from the applications menu. This asks for the engineer password again and opens the machine UI full-screen.
+
+A desktop shortcut can be placed on the desktop with:
+
+```bash
+mkdir -p ~/Desktop
+cp /usr/share/applications/smart-pcb-cnc.desktop ~/Desktop/
+chmod +x ~/Desktop/smart-pcb-cnc.desktop
+```
+
+The return launcher uses `makediy --maintenance-return`. For a future kiosk autostart entry, `makediy --kiosk` opens the machine UI full-screen without a login prompt during boot; kiosk autostart itself is still a separate installation phase. Do not run MakeDIY with `sudo`.
+
+If authentication reports that the service is unavailable, check that the service is active and that the logged-in desktop session has the `smartpcb-maintenance` group. Group membership changes require signing out and signing in again.
+
+## 9. Updating after future customizations
 
 Future Linux code changes will be made on this branch. Each new commit automatically builds a new ARM64 package and publishes it as the latest Raspberry Pi installer after a successful build.
 
@@ -168,19 +234,19 @@ You do not need to clone the repository, compile on the Pi, or reinstall Raspber
 
 For an offline Pi, download the new `.deb` on the laptop, copy it to the Pi, and use the offline installation command in section 3.
 
-## 9. Features that still need Raspberry Pi integration/testing
+## 10. Features that still need Raspberry Pi integration/testing
 
 These items are intentionally not marked complete until they are tested on the actual Pi:
 
-- **Maintenance mode:** engineer authentication, opening the underlying Raspberry Pi desktop, and securely returning to the machine UI.
+- **Maintenance Mode on hardware:** verify first-time password provisioning, the root-owned authentication service, desktop hand-off, and password-protected return on the actual Pi.
 - **Shutdown Machine:** confirm that the application can request a full Raspberry Pi OS shutdown under the normal desktop user. The UI code requests an operating-system shutdown; it does not cut power to the external CNC motor-driver supply.
 - **Kiosk boot:** manufacturer splash/logo followed by the Smart PCB CNC interface without exposing the normal desktop to the customer.
 - **Touchscreen validation:** on-screen keyboard, touch sizing, display orientation, and all popup dialogs.
 - **Machine validation:** Arduino serial connection, native G-code visualizer/OpenGL, jog, Z-Probe, Height Map, Start/Pause/Resume/Abort.
 
-Do not expose Maintenance or customer kiosk mode as complete until the authentication, privilege boundary, recovery path, and full power-off behaviour have been tested on the Pi.
+The Maintenance Mode code and secure provisioning path are now included, but do not mark the feature hardware-verified until the actual Raspberry Pi authentication, desktop hand-off, return flow, and recovery path have been tested. Customer kiosk boot is still a separate phase.
 
-## 10. Development and troubleshooting
+## 11. Development and troubleshooting
 
 - Make Linux/Raspberry Pi changes only in `smart-pcb-cnc-rpi-linux`.
 - Keep the Windows branch unchanged.

@@ -93,22 +93,45 @@ jobs:
           install -D -m 0644 deploy/linux/usr/share/pixmaps/MakeDIY.png \
             "${PACKAGE_ROOT}/usr/share/icons/hicolor/256x256/apps/smart-pcb-cnc.png"
 
+          install -D -m 0755 scripts/maintenance-auth-service.py \
+            "${PACKAGE_ROOT}/usr/lib/smart-pcb-cnc/maintenance-auth-service.py"
+          install -D -m 0755 scripts/maintenance-auth-setup.py \
+            "${PACKAGE_ROOT}/usr/sbin/smart-pcb-cnc-maintenance-setup"
+          install -D -m 0644 deploy/linux/usr/lib/systemd/system/smart-pcb-cnc-maintenance-auth.service \
+            "${PACKAGE_ROOT}/usr/lib/systemd/system/smart-pcb-cnc-maintenance-auth.service"
+
           install -D -m 0644 /dev/stdin \
             "${PACKAGE_ROOT}/usr/share/applications/smart-pcb-cnc.desktop" <<'DESKTOP'
           [Desktop Entry]
-          Name=Smart PCB CNC
-          Comment=GRBL-based PCB CNC controller
-          Exec=/usr/local/bin/makediy
+          Version=1.0
+          Type=Application
+          Name=Return to Smart PCB CNC (Engineer)
+          Comment=Authenticate and return to the CNC machine interface
+          Exec=/usr/local/bin/makediy --maintenance-return
           Icon=smart-pcb-cnc
           Terminal=false
-          Type=Application
           Categories=Science;Engineering;Utility;
+          StartupNotify=true
           DESKTOP
 
           cat > "${PACKAGE_ROOT}/DEBIAN/postinst" <<'POSTINST'
           #!/bin/sh
           set -e
           ln -sfn /opt/makediy/MakeDIY /usr/local/bin/makediy
+
+          if ! getent group smartpcb-maintenance >/dev/null 2>&1; then
+              groupadd --system smartpcb-maintenance
+          fi
+          if [ -n "${SUDO_USER:-}" ] && getent passwd "${SUDO_USER}" >/dev/null 2>&1; then
+              usermod -a -G smartpcb-maintenance "${SUDO_USER}" || true
+          fi
+
+          if command -v systemctl >/dev/null 2>&1; then
+              systemctl daemon-reload || true
+              systemctl enable smart-pcb-cnc-maintenance-auth.service || true
+              systemctl restart smart-pcb-cnc-maintenance-auth.service || true
+          fi
+
           if command -v update-desktop-database >/dev/null 2>&1; then
               update-desktop-database -q /usr/share/applications || true
           fi
@@ -121,6 +144,9 @@ jobs:
           cat > "${PACKAGE_ROOT}/DEBIAN/prerm" <<'PRERM'
           #!/bin/sh
           set -e
+          if [ "$1" = "remove" ] && command -v systemctl >/dev/null 2>&1; then
+              systemctl disable --now smart-pcb-cnc-maintenance-auth.service || true
+          fi
           if [ "$(readlink /usr/local/bin/makediy 2>/dev/null || true)" = "/opt/makediy/MakeDIY" ]; then
               rm -f /usr/local/bin/makediy
           fi
@@ -184,7 +210,7 @@ jobs:
 
           # UDisks2 supplies unprivileged, PolicyKit-authorized USB mount/eject.
           # util-linux supplies lsblk for removable-device discovery.
-          dependencies = dependencies + ", libqt5sql5-sqlite, udisks2, util-linux"
+          dependencies = dependencies + ", libqt5sql5-sqlite, udisks2, util-linux, python3, adduser, systemd"
           control = "\n".join([
               "Package: smart-pcb-cnc",
               f"Version: {os.environ['PACKAGE_VERSION']}",

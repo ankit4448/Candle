@@ -58,7 +58,16 @@ echo "Installing/updating Smart PCB CNC..."
 "${SUDO[@]}" apt-get update
 "${SUDO[@]}" apt-get install -y "${PACKAGE_PATH}"
 
+MAINTENANCE_USER="${SUDO_USER:-${USER:-}}"
+if [[ -n "${MAINTENANCE_USER}" && "${MAINTENANCE_USER}" != "root" ]] &&
+   id "${MAINTENANCE_USER}" >/dev/null 2>&1; then
+    "${SUDO[@]}" usermod -a -G smartpcb-maintenance "${MAINTENANCE_USER}"
+fi
+
 echo
 echo "Smart PCB CNC is installed/updated."
-echo "Open it from the Raspberry Pi applications menu, or run: makediy"
+echo "Maintenance authentication service has been installed."
+echo "Sign out and sign in again once so the desktop user receives the smartpcb-maintenance group."
+echo "Then provision the engineer password with: sudo /usr/sbin/smart-pcb-cnc-maintenance-setup"
+echo "Open the machine UI from the desktop's Return to Smart PCB CNC (Engineer) launcher."
 echo "Your ~/CNC/Jobs files and user settings are not removed by this update."

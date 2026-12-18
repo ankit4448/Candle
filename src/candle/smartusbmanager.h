@@ -7,8 +7,9 @@
 #include <QSet>
 
 class QFile;
+class QJsonObject;
 class QProcess;
-class QSaveFile;
+class QTemporaryFile;
 class QTimer;
 
 class SmartUsbDriveManager : public QObject
@@ -20,6 +21,7 @@ public:
 
     void start();
     void refresh();
+    void retryMounts();
     void selectDrive(const QString &device);
     void copyFile(const QString &sourcePath);
     void ejectSelected();
@@ -72,12 +74,12 @@ private:
     QTimer *m_copyTimer;
     QProcess *m_mountProcess;
     QFile *m_copySource;
-    QSaveFile *m_copyDestination;
+    QTemporaryFile *m_copyDestination;
     bool m_copyBusy;
     QString m_copyDevice;
     QString m_copyMountPoint;
     QString m_copyDisplayName;
-    QString m_copyTargetPath;
+    QString m_copyStagePath;
     qint64 m_copyTotal;
     qint64 m_copyDone;
 

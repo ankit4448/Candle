@@ -9,7 +9,7 @@
 #include <QJsonObject>
 #include <QJsonParseError>
 #include <QProcess>
-#include <QSaveFile>
+#include <QTemporaryFile>
 #include <QStorageInfo>
 #include <QStandardPaths>
 #include <QTimer>
@@ -218,7 +218,14 @@ void SmartUsbDriveManager::refresh()
 {
     QString error;
     if (!readUsbDrives(&error)) {
-        emit statusUpdated(error, -1, m_copyBusy, false);
+        m_drives.clear();
+        m_usbFiles.clear();
+        m_selectedDevice.clear();
+        if (m_copyBusy)
+            abortCopy(tr("USB device detection failed. The incomplete copy was discarded."));
+        m_lastDriveSignature.clear();
+        m_lastFileSignature.clear();
+        emit statusUpdated(error, -1, false, false);
         emit drivesUpdated(QStringList(), QStringList(), QString());
         emit filesUpdated(QStringList(), QStringList(), QStringList(), false);
         return;
@@ -284,8 +291,7 @@ void SmartUsbDriveManager::startMount(const QString &device)
 
     process->start(m_udisksctlPath, {
         QStringLiteral("mount"),
-        QStringLiteral("--block-device"), device,
-        QStringLiteral("--no-user-interaction")
+        QStringLiteral("--block-device"), device
     });
 }
 
@@ -296,6 +302,21 @@ int SmartUsbDriveManager::selectedDriveIndex() const
             return i;
     }
     return -1;
+}
+
+void SmartUsbDriveManager::retryMounts()
+{
+    if (m_copyBusy || m_mountProcess)
+        return;
+
+    for (const UsbDrive &drive : m_drives) {
+        for (const UsbVolume &volume : drive.volumes) {
+            if (volume.mountPoints.isEmpty())
+                m_mountAttempts.remove(volume.device);
+        }
+    }
+    m_lastMountError.clear();
+    refresh();
 }
 
 void SmartUsbDriveManager::selectDrive(const QString &device)
@@ -361,10 +382,9 @@ void SmartUsbDriveManager::rebuildUsbFiles()
             QString::number(file.size) + QLatin1Char(';');
     }
     const int indexNow = selectedDriveIndex();
-    signature.prepend(indexNow >= 0 ? m_drives.at(indexNow).device + QLatin1Char('
-')
-                                    : QStringLiteral("none
-"));
+    signature.prepend(indexNow >= 0
+        ? m_drives.at(indexNow).device + QLatin1Char('|')
+        : QStringLiteral("none|"));
 
     if (signature != m_lastFileSignature) {
         m_lastFileSignature = signature;
@@ -522,8 +542,8 @@ void SmartUsbDriveManager::copyFile(const QString &sourcePath)
         return;
     }
 
-    m_copyTargetPath = uniqueDestinationPath(sourceInfo.fileName());
-    m_copyDestination = new QSaveFile(m_copyTargetPath, this);
+    m_copyDestination = new QTemporaryFile(
+        QDir(m_jobsDirectory).filePath(QStringLiteral(".smart-usb-copy-XXXXXX")), this);
     if (!m_copyDestination->open(QIODevice::WriteOnly)) {
         const QString reason = m_copyDestination->errorString();
         delete m_copyDestination;
@@ -537,17 +557,14 @@ void SmartUsbDriveManager::copyFile(const QString &sourcePath)
     }
 
     m_copyBusy = true;
+    m_copyStagePath = m_copyDestination->fileName();
     m_copyDevice = m_drives.at(driveIndex).device;
     m_copyMountPoint = sourceMount;
     m_copyDisplayName = selectedFile->displayName;
     m_copyTotal = m_copySource->size();
     m_copyDone = 0;
 
-    emit filesUpdated(
-        QStringList() << sourcePath,
-        QStringList() << selectedFile->displayName,
-        QStringList() << QString::number(m_copyTotal),
-        false);
+    rebuildUsbFiles();
     emit statusUpdated(tr("Copying %1 — 0%").arg(m_copyDisplayName), 0, true, false);
 
     if (m_copyTotal == 0) {
@@ -591,9 +608,11 @@ void SmartUsbDriveManager::copyNextChunk()
                        percent, true, false);
 
     if (m_copyDone >= m_copyTotal) {
+        QStorageInfo sourceStorage(m_copyMountPoint);
+        sourceStorage.refresh();
         if (m_copySource->error() != QFileDevice::NoError ||
             !QFileInfo(m_copySource->fileName()).exists() ||
-            !QStorageInfo(m_copyMountPoint).isReady()) {
+            !sourceStorage.isReady()) {
             abortCopy(tr("USB drive became unavailable before the copy finished. The incomplete file was discarded."));
             return;
         }
@@ -613,7 +632,8 @@ void SmartUsbDriveManager::abortCopy(const QString &reason)
         m_copySource = nullptr;
     }
     if (m_copyDestination) {
-        m_copyDestination->cancelWriting();
+        m_copyDestination->close();
+        m_copyDestination->setAutoRemove(true);
         m_copyDestination->deleteLater();
         m_copyDestination = nullptr;
     }
@@ -621,7 +641,7 @@ void SmartUsbDriveManager::abortCopy(const QString &reason)
     m_copyBusy = false;
     m_copyDevice.clear();
     m_copyMountPoint.clear();
-    m_copyTargetPath.clear();
+    m_copyStagePath.clear();
     m_copyDisplayName.clear();
     m_copyTotal = 0;
     m_copyDone = 0;
@@ -636,33 +656,59 @@ void SmartUsbDriveManager::finishCopy()
         return;
 
     m_copyTimer->stop();
+    QStorageInfo sourceStorage(m_copyMountPoint);
+    sourceStorage.refresh();
     if (m_copyDone != m_copyTotal ||
         m_copySource->error() != QFileDevice::NoError ||
         !QFileInfo(m_copySource->fileName()).exists() ||
-        !QStorageInfo(m_copyMountPoint).isReady()) {
+        !sourceStorage.isReady()) {
         abortCopy(tr("USB source became unavailable. The incomplete file was discarded."));
         return;
     }
 
-    const QString destination = m_copyTargetPath;
-    const QString displayName = QFileInfo(destination).fileName();
-    if (!m_copyDestination->commit()) {
+    if (!m_copyDestination->flush()) {
         const QString reason = m_copyDestination->errorString();
-        m_copyDestination->cancelWriting();
-        abortCopy(tr("Could not finalize the copied file: %1").arg(reason));
+        abortCopy(tr("Could not flush the copied data: %1").arg(reason));
         return;
     }
 
     m_copySource->close();
-    m_copySource->deleteLater();
-    m_copySource = nullptr;
+    m_copyDestination->close();
+
+    // Stage files have no supported G-code suffix, so they never appear in the
+    // normal Jobs list. QFile::rename refuses to replace an existing target;
+    // retry with a unique suffix if a Wi-Fi upload races this USB transfer.
+    QFile stagedFile(m_copyStagePath);
+    QString destination;
+    bool renamed = false;
+    for (int attempt = 0; attempt < 1000; ++attempt) {
+        destination = uniqueDestinationPath(QFileInfo(m_copyDisplayName).fileName());
+        if (stagedFile.rename(destination)) {
+            renamed = true;
+            break;
+        }
+        if (!QFileInfo::exists(destination))
+            break;
+    }
+
+    if (!renamed) {
+        const QString reason = stagedFile.errorString();
+        abortCopy(tr("Could not safely add the copied file to CNC/Jobs: %1").arg(reason));
+        return;
+    }
+
+    const QString displayName = QFileInfo(destination).fileName();
+    m_copyDestination->setAutoRemove(false);
     m_copyDestination->deleteLater();
     m_copyDestination = nullptr;
+    m_copyStagePath.clear();
+
+    m_copySource->deleteLater();
+    m_copySource = nullptr;
 
     m_copyBusy = false;
     m_copyDevice.clear();
     m_copyMountPoint.clear();
-    m_copyTargetPath.clear();
     m_copyDisplayName.clear();
     m_copyTotal = 0;
     m_copyDone = 0;
@@ -731,8 +777,7 @@ void SmartUsbDriveManager::ejectSelected()
         QString error;
         if (!runUdisksctl({
                 QStringLiteral("unmount"),
-                QStringLiteral("--block-device"), volume.device,
-                QStringLiteral("--no-user-interaction")
+                QStringLiteral("--block-device"), volume.device
             }, &error)) {
             emit statusUpdated(tr("Safe eject stopped. Could not unmount %1: %2")
                                    .arg(volume.device, error),
@@ -745,8 +790,7 @@ void SmartUsbDriveManager::ejectSelected()
     QString error;
     if (!runUdisksctl({
             QStringLiteral("power-off"),
-            QStringLiteral("--block-device"), drive.device,
-            QStringLiteral("--no-user-interaction")
+            QStringLiteral("--block-device"), drive.device
         }, &error)) {
         emit statusUpdated(tr("The filesystems were unmounted, but the USB drive could not be powered off: %1")
                                .arg(error),

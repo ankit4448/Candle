@@ -26,6 +26,7 @@
 #include <QTableView>
 #include <QTableWidget>
 #include <QAbstractItemView>
+#include <QSignalBlocker>
 #include <QTimer>
 #include <QSpinBox>
 #include <QSizePolicy>
@@ -1676,16 +1677,6 @@ void SmartCncUi::setUsbStatus(const QString &status, int progress,
     if (QComboBox *combo = findChild<QComboBox *>(QStringLiteral("cboUsbDrive")))
         combo->setEnabled(!copyBusy && combo->count() > 0 &&
                           !combo->itemData(0).toString().isEmpty());
-
-    QTableWidget *table = findChild<QTableWidget *>(QStringLiteral("usbFilesTable"));
-    if (table) {
-        for (int row = 0; row < table->rowCount(); ++row) {
-            QWidget *cell = table->cellWidget(row, 2);
-            QPushButton *copy = cell ? cell->findChild<QPushButton *>() : nullptr;
-            if (copy)
-                copy->setEnabled(!copyBusy && ejectEnabled);
-        }
-    }
 }
 
 void SmartCncUi::setSpindleActive(bool active)

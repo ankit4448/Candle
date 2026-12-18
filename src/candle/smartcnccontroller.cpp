@@ -1,6 +1,7 @@
 #include "frmmain.h"
 #include "ui_frmmain.h"
 #include "smartcncui.h"
+#include "smartmaintenanceauth.h"
 #include "smartusbmanager.h"
 
 #include <QComboBox>
@@ -653,6 +654,52 @@ void frmMain::initSmartUi()
             m_deviceState == DeviceAlarm)
             on_cmdUnlock_clicked();
     });
+    connect(m_smartUi->button("btnMaintenance"), &QPushButton::clicked, this, [this] {
+        QString exitReason;
+        if (smartExitBlocked(&exitReason)) {
+            QMessageBox::warning(this, tr("Maintenance Mode"),
+                tr("Maintenance Mode cannot open while the CNC is busy. %1").arg(exitReason));
+            return;
+        }
+        if (ui->cmdSpindle->isChecked()) {
+            QMessageBox::warning(this, tr("Maintenance Mode"),
+                tr("Turn the spindle OFF before entering Maintenance Mode."));
+            return;
+        }
+
+        if (QMessageBox::question(this, tr("Enter Maintenance Mode"),
+                tr("MakeDIY will close and reveal the Raspberry Pi desktop.\n"
+                   "Ensure the CNC is idle and the spindle is OFF.\n\n"
+                   "Continue?"),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+            return;
+
+        bool accepted = false;
+        QString password = QInputDialog::getText(
+            this, tr("Engineer Authentication"),
+            tr("Enter the engineer password:"),
+            QLineEdit::Password, QString(), &accepted);
+        if (!accepted) {
+            password.fill(QChar(0));
+            return;
+        }
+
+        QString authError;
+        const bool authenticated =
+            SmartMaintenanceAuth::authenticate(QStringLiteral("enter"), password, &authError);
+        password.fill(QChar(0));
+        if (!authenticated) {
+            QMessageBox::warning(this, tr("Maintenance Authentication"), authError);
+            return;
+        }
+
+        QMessageBox::information(this, tr("Maintenance Mode"),
+            tr("Engineer authentication successful. MakeDIY will now close.\n"
+               "Use the desktop shortcut 'Return to Smart PCB CNC (Engineer)' to return; "
+               "the engineer password will be required again."));
+        close();
+    });
+
     connect(m_smartUi->button("btnReset"), &QPushButton::clicked,
             this, &frmMain::on_cmdReset_clicked);
     connect(m_smartUi->button("btnSpindle"), &QPushButton::clicked, this, [this, smartManualMotionAllowed] {

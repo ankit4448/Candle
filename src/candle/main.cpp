@@ -10,6 +10,8 @@
 #include <QStyleFactory>
 #include <QFontDatabase>
 #include <QMessageBox>
+#include <QInputDialog>
+#include <QLineEdit>
 #include <QDir>
 #include <QSettings>
 
@@ -22,6 +24,7 @@
 #include "automation/automationserver.h"
 
 #include "frmmain.h"
+#include "smartmaintenanceauth.h"
 
 void loadTranslationsForLocale(const QString &locale, QCoreApplication &app)
 {
@@ -68,6 +71,35 @@ int main(int argc, char *argv[])
 
     installFileLogHandler();
 
+#ifdef Q_OS_LINUX
+    const QStringList startupArguments = a.arguments();
+    const bool maintenanceReturn = startupArguments.contains(QStringLiteral("--maintenance-return"));
+    const bool kioskLaunch = maintenanceReturn ||
+        startupArguments.contains(QStringLiteral("--kiosk"));
+    if (maintenanceReturn) {
+        bool accepted = false;
+        QString password = QInputDialog::getText(
+            nullptr, QObject::tr("Return to Smart PCB CNC"),
+            QObject::tr("Engineer authentication is required to return to Machine Mode:"),
+            QLineEdit::Password, QString(), &accepted);
+        if (!accepted) {
+            password.fill(QChar(0));
+            return 0;
+        }
+
+        QString authError;
+        const bool authenticated =
+            SmartMaintenanceAuth::authenticate(QStringLiteral("return"), password, &authError);
+        password.fill(QChar(0));
+        if (!authenticated) {
+            QMessageBox::warning(nullptr, QObject::tr("Maintenance Authentication"), authError);
+            return 1;
+        }
+    }
+#else
+    const bool kioskLaunch = false;
+#endif
+
     QSettings set;
     QString locale = set.value("General/language", "en").toString();
 
@@ -107,7 +139,14 @@ int main(int argc, char *argv[])
     if (styles.open(QFile::ReadOnly))
         w.setStyleSheet(styles.readAll());
 
+#ifdef Q_OS_LINUX
+    if (kioskLaunch)
+        w.showFullScreen();
+    else
+        w.show();
+#else
     w.show();
+#endif
 
     if (mcpPort) {
         AutomationServer *mcp = new AutomationServer(&w, mcpPort, mcpAllowMotion, &w);

@@ -979,14 +979,14 @@ QWidget *SmartCncUi::buildSettingsPage()
     layout->setContentsMargins(10, 10, 10, 10);
     layout->addStretch(1);
 
-    // Maintenance remains a placeholder until the dedicated secure
-    // Raspberry Pi maintenance service is implemented.
+    // Maintenance Mode is authenticated by the Linux system service.
+    // The password is never stored in the application or its settings.
     QPushButton *maintenance = makeButton("MAINTENANCE", "btnMaintenance", page, "primary");
     maintenance->setFixedHeight(110);
     maintenance->setStyleSheet("font-size:26px; font-weight:700;");
-    maintenance->setEnabled(false);
+    maintenance->setEnabled(true);
     maintenance->setToolTip(
-        tr("Engineer authentication and Raspberry Pi desktop hand-off will be enabled with the maintenance service."));
+        tr("Engineer password required. The application will close and reveal the Raspberry Pi desktop."));
     layout->addWidget(maintenance);
 
     layout->addStretch(1);

@@ -522,7 +522,7 @@ void frmMain::initSmartUi()
         [usbManager](const QString &path) { usbManager->copyFile(path); },
         [usbManager](const QString &device) { usbManager->selectDrive(device); },
         [usbManager] { usbManager->ejectSelected(); },
-        [usbManager] { usbManager->refresh(); });
+        [usbManager] { usbManager->retryMounts(); });
     connect(usbManager, &SmartUsbDriveManager::drivesUpdated,
             m_smartUi, &SmartCncUi::setUsbDriveList);
     connect(usbManager, &SmartUsbDriveManager::filesUpdated,

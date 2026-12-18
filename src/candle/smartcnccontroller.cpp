@@ -1682,7 +1682,7 @@ void frmMain::updateSmartUi()
             m_deviceState != DeviceHold0 && m_deviceState != DeviceHold1 &&
             !ui->cmdHold->isChecked();
         const bool machineStateReady = m_senderState == SenderStopped
-            ? (machineIdle && m_commands.isEmpty() && m_queue.isEmpty())
+            ? (machineIdle && smartQueuesHaveOnlyParserQueries(m_commands, m_queue))
             : (m_deviceState == DeviceIdle || m_deviceState == DeviceRun ||
                m_deviceState == DeviceQueue);
         tool->setEnabled(connected && grblNotHeld && machineStateReady &&
@@ -1712,7 +1712,7 @@ void frmMain::updateSmartUi()
         m_smartMotionSequence == SmartMotionNone &&
         !m_smartToolChangePending && !m_smartToolChangeReady &&
         !m_smartProbeTouchOffPending && !m_smartProbeOffsetPending &&
-        m_commands.isEmpty() && m_queue.isEmpty();
+        smartQueuesHaveOnlyParserQueries(m_commands, m_queue);
     if (QPushButton *unlock = m_smartUi->button("btnUnlock"))
         unlock->setEnabled(alarmUnlockReady);
     if (QPushButton *reset = m_smartUi->button("btnReset"))

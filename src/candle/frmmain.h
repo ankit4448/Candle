@@ -345,6 +345,7 @@ private:
 
     // Ui
     Ui::frmMain *ui;
+    bool m_smartExitAuthorized;
     SmartCncUi *m_smartUi;
     bool m_smartProbeTouchOffPending;
     SmartProbeTouchOffStage m_smartProbeTouchOffStage;

@@ -24,6 +24,7 @@
 #include <QScriptValueIterator>
 #include <QSplitter>
 #include <QInputDialog>
+#include <QLineEdit>
 #include <QElapsedTimer>
 #include <QtConcurrent/QtConcurrent>
 #include <QThread>
@@ -36,6 +37,7 @@
 #include <QDockWidget>
 #include <QStatusBar>
 #include "frmmain.h"
+#include "smartmaintenanceauth.h"
 #include "theme.h"
 #include "ui_frmmain.h"
 #include "ui_frmsettings.h"
@@ -84,7 +86,7 @@ static QString detectSmartCncSerialPort()
 }
 #endif
 
-frmMain::frmMain(QWidget *parent) : QMainWindow(parent), ui(new Ui::frmMain)
+frmMain::frmMain(QWidget *parent) : QMainWindow(parent), ui(new Ui::frmMain), m_smartExitAuthorized(false)
 {
     m_defaultPalette = qApp->palette();
 
@@ -566,6 +568,7 @@ void frmMain::closeEvent(QCloseEvent *ce)
 {
     QString exitReason;
     if (smartExitBlocked(&exitReason)) {
+        m_smartExitAuthorized = false;
         QMessageBox::warning(this, windowTitle(),
             tr("The controller cannot close while an operation is active. %1")
                 .arg(exitReason));
@@ -573,10 +576,44 @@ void frmMain::closeEvent(QCloseEvent *ce)
         return;
     }
 
+#ifdef Q_OS_LINUX
+    if (!m_smartExitAuthorized) {
+        if (ui->cmdSpindle->isChecked()) {
+            QMessageBox::warning(this, tr("Maintenance Mode"),
+                tr("Turn the spindle OFF before closing MakeDIY to reveal the Raspberry Pi desktop."));
+            ce->ignore();
+            return;
+        }
+
+        bool accepted = false;
+        QString password = QInputDialog::getText(
+            this, tr("Engineer Authentication"),
+            tr("Engineer password is required to leave Machine Mode:"),
+            QLineEdit::Password, QString(), &accepted);
+        if (!accepted) {
+            password.fill(QChar(0));
+            ce->ignore();
+            return;
+        }
+
+        QString authError;
+        const bool authenticated =
+            SmartMaintenanceAuth::authenticate(QStringLiteral("enter"), password, &authError);
+        password.fill(QChar(0));
+        if (!authenticated) {
+            QMessageBox::warning(this, tr("Maintenance Authentication"), authError);
+            ce->ignore();
+            return;
+        }
+        m_smartExitAuthorized = true;
+    }
+#endif
+
     bool mode = m_heightMapMode;
     m_heightMapMode = false;
 
     if (!saveChanges(m_heightMapMode)) {
+        m_smartExitAuthorized = false;
         ce->ignore();
         m_heightMapMode = mode;
         return;

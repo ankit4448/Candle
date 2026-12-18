@@ -697,6 +697,7 @@ void frmMain::initSmartUi()
             tr("Engineer authentication successful. MakeDIY will now close.\n"
                "Use the desktop shortcut 'Return to Smart PCB CNC (Engineer)' to return; "
                "the engineer password will be required again."));
+        m_smartExitAuthorized = true;
         close();
     });
 
@@ -752,6 +753,11 @@ void frmMain::initSmartUi()
             powerButton->setToolTip(tr("Shutting down system..."));
         }
 
+        // The OS power-off request is an explicit system shutdown path, not a
+        // Maintenance Mode hand-off. Do not show the engineer prompt if Qt receives
+        // a window-close event while systemd is powering the Pi off.
+        m_smartExitAuthorized = true;
+
         // Give the serial driver a short interval to transmit the realtime reset
         // before asking systemd to power off the Raspberry Pi.
         QTimer::singleShot(500, this, [this] {
@@ -763,6 +769,7 @@ void frmMain::initSmartUi()
                 if (details.isEmpty())
                     details = tr("The operating system did not accept the shutdown request.");
                 QMessageBox::critical(this, tr("System shutdown failed"), details);
+                m_smartExitAuthorized = false;
                 if (QPushButton *powerButton = m_smartUi->button("btnPower")) {
                     powerButton->setEnabled(true);
                     powerButton->setToolTip(tr("Shut down system"));

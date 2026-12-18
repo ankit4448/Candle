@@ -760,7 +760,8 @@ QWidget *SmartCncUi::buildProbePage()
     m_heightMapTable->horizontalHeader()->setDefaultAlignment(Qt::AlignCenter);
     m_heightMapTable->verticalHeader()->show();
     m_heightMapTable->verticalHeader()->setSectionResizeMode(QHeaderView::Stretch);
-    m_heightMapTable->verticalHeader()->setFixedWidth(38);
+    // Y10 is wider than the previous 38 px row-header area at 1024x600.
+    m_heightMapTable->verticalHeader()->setFixedWidth(54);
     m_heightMapTable->verticalHeader()->setDefaultAlignment(Qt::AlignCenter);
     m_heightMapTable->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_heightMapTable->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);

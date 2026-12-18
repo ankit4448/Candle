@@ -1195,6 +1195,14 @@ void frmMain::on_cmdCheck_clicked(bool checked)
 
 void frmMain::on_cmdReset_clicked()
 {
+    if (!m_currentConnection || !m_currentConnection->isConnected() || m_reseting ||
+        (m_aborting && m_senderState == SenderStopping))
+        return;
+
+    // Treat a manual reset as a recoverable abort. If GRBL reports Alarm
+    // after Ctrl+X, the Smart UI must still allow an explicit $X unlock.
+    // The abort monitor restores parser state and work offsets after Idle.
+    m_aborting = true;
     grblReset();
 }
 
@@ -2251,11 +2259,20 @@ void frmMain::onConnectionDataReceived(QString data)
                 switch (state) {
                     case DeviceIdle: // Idle
                         if (m_senderState == SenderStopping && !m_reseting) {
-                            // Feed hold can arrive after the planner has already
-                            // reached Idle. Reset now to discard any remaining
-                            // sender-side probe commands instead of waiting for
-                            // a Hold status that will never arrive.
-                            grblReset();
+                            // Idle can be reported between queued probe moves.
+                            // Require two identical position reports before reset,
+                            // just as we do for Hold, so a stale/brief Idle report
+                            // cannot reset the controller while motion is active.
+                            if (compareCoordinates(x, y, z)) {
+                                x = qQNaN();
+                                y = qQNaN();
+                                z = qQNaN();
+                                grblReset();
+                            } else {
+                                x = ui->txtMPosX->value();
+                                y = ui->txtMPosY->value();
+                                z = ui->txtMPosZ->value();
+                            }
                         } else if ((m_senderState == SenderStopped) && m_resetCompleted) {
                             m_aborting = false;
                             restoreParserState();

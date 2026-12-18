@@ -992,10 +992,9 @@ void frmMain::initSmartUi()
             tr("Height-map cancellation requested. Stopping motion; re-home before the next machining job."));
         updateSmartUi();
 
-        // If GRBL is already Idle between probe moves, no deceleration is
-        // required. Reset immediately so queued points cannot start afterward.
-        if (m_deviceState == DeviceIdle)
-            grblReset();
+        // Do not reset from the cached device state immediately after feed-hold.
+        // The normal status monitor waits for two identical position reports
+        // before resetting, whether GRBL reports Hold or has already reached Idle.
     });
 
     connect(m_smartUi->button("btnProbeApply"), &QPushButton::clicked, this, [this] {
@@ -1705,9 +1704,20 @@ void frmMain::updateSmartUi()
         home->setEnabled(connected && workflowClear && m_senderState == SenderStopped &&
                          !m_sdRun && !ui->cmdHold->isChecked() &&
                          (m_deviceState == DeviceIdle || m_deviceState == DeviceAlarm));
+    // Reset (Ctrl+X) and Alarm Unlock ($X) are separate GRBL operations.
+    // Keep Unlock available after a completed reset even while the abort
+    // monitor is waiting to restore parser state after the controller unlocks.
+    const bool alarmUnlockReady = connected &&
+        m_deviceState == DeviceAlarm &&
+        m_senderState == SenderStopped &&
+        !m_sdRun && !m_reseting && m_resetCompleted && !m_homing &&
+        !m_heightMapMode &&
+        m_smartMotionSequence == SmartMotionNone &&
+        !m_smartToolChangePending && !m_smartToolChangeReady &&
+        !m_smartProbeTouchOffPending && !m_smartProbeOffsetPending &&
+        m_commands.isEmpty() && m_queue.isEmpty();
     if (QPushButton *unlock = m_smartUi->button("btnUnlock"))
-        unlock->setEnabled(connected && workflowClear && m_senderState == SenderStopped &&
-                           !m_sdRun && m_deviceState == DeviceAlarm);
+        unlock->setEnabled(alarmUnlockReady);
     if (QPushButton *reset = m_smartUi->button("btnReset"))
         reset->setEnabled(connected);
     if (QPushButton *spindle = m_smartUi->button("btnSpindle"))

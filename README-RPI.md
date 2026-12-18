@@ -68,16 +68,16 @@ The installer needs internet access to download any dependencies that are not al
 
 ## 4. How to open the application
 
-After installation:
+After installation and after completing the first-time Maintenance Mode provisioning in section 8:
 
-- Open the Raspberry Pi applications menu and select **Smart PCB CNC**; or
-- Open a Terminal and run:
+- Open the Raspberry Pi applications menu and select **Return to Smart PCB CNC (Engineer)**. It asks for the engineer password and opens the machine interface full-screen.
+- For engineering diagnostics only, a terminal launch is also available:
 
 ```bash
 makediy
 ```
 
-For the first test, launch it from the normal desktop session. Automatic kiosk startup/full-screen launch will be configured later after the Raspberry Pi installation is verified.
+For the first hardware test, use a normal Raspberry Pi desktop session. Automatic kiosk startup will be configured later after the Raspberry Pi installation is verified.
 
 ## 5. USB connection permission
 

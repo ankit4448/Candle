@@ -52,6 +52,22 @@ jobs:
             libgl1-mesa-dev \
             libegl1-mesa-dev
 
+      - name: Validate Maintenance Mode authentication scripts
+        shell: bash
+        run: |
+          python3 - <<'PYTHON'
+          import ast
+          from pathlib import Path
+
+          scripts = [
+              Path("scripts/maintenance-auth-service.py"),
+              Path("scripts/maintenance-auth-setup.py"),
+          ]
+          for script in scripts:
+              ast.parse(script.read_text(encoding="utf-8"), filename=str(script))
+              print(f"Python syntax OK: {script}")
+          PYTHON
+
       - name: Configure CMake
         shell: bash
         run: |

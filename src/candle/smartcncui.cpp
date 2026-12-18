@@ -119,49 +119,9 @@ QProgressBar { background:#eef1f6; border:0; border-radius:7px; min-height:13px;
 QProgressBar::chunk { background:#1d4ed8; border-radius:7px; }
 )";
 
-static const char *kDarkStyle = R"(
-QWidget#smartCncRoot { background:#0f172a; color:#f8fafc; font-family:'Segoe UI',Arial,sans-serif; }
-QWidget#smartBody, QStackedWidget#smartPages, QWidget#smartFilesPage, QWidget#smartJogPage, QWidget#smartProbePage, QWidget#smartJobPage, QWidget#smartSettingsPage { background:#0f172a; }
-QFrame#smartHeader, QFrame#smartNav { background:#1e293b; border:0; }
-QFrame#smartHeader { border-bottom:1px solid #3b4a61; }
-QFrame#smartNav { border-right:1px solid #3b4a61; }
-QFrame#smartCard { background:#1e293b; border:1px solid #3b4a61; border-radius:12px; }
-QLabel { color:#f8fafc; }
-QLabel[muted="true"] { color:#a5b4c8; }
-QPushButton { background:#273449; color:#f8fafc; border:1px solid #3b4a61; border-radius:13px; padding:7px 10px; font-size:16px; font-weight:600; }
-QPushButton:hover { border-color:#22d3ee; }
-QPushButton:pressed { background:#33445e; }
-QPushButton:disabled { color:#64748b; background:#1e293b; border-color:#334155; }
-QPushButton[primary="true"] { background:#22d3ee; color:#06222a; border-color:#22d3ee; }
-QPushButton[danger="true"] { background:#c81e1e; color:#ffffff; border-color:#c81e1e; }
-QToolButton[nav="true"] { border:0; background:transparent; color:#a5b4c8; font-size:15px; }
-QToolButton[navActive="true"] { background:#22d3ee; color:#06222a; }
-QComboBox, QDoubleSpinBox, QSpinBox { background:#1e293b; color:#f8fafc; border:1px solid #3b4a61; border-radius:8px; padding:7px; min-height:28px; font-size:16px; }
-QListWidget, QTableView, QTableWidget { background:#1e293b; color:#f8fafc; border:1px solid #3b4a61; border-radius:10px; alternate-background-color:#273449; font-size:16px; }
-QTableWidget#jobFilesTable { border:0; gridline-color:#3b4a61; }
-QHeaderView::section { background:#1e293b; color:#f8fafc; border:0; border-bottom:1px solid #3b4a61; padding:7px 8px; font-size:17px; font-weight:700; }
-QPushButton[fileDelete="true"] { background:transparent; color:#fca5a5; border:1px solid #ef4444; }
-QPushButton[fileDelete="true"]:hover { background:#3b2430; }
-QProgressBar { background:#273449; border:0; border-radius:7px; min-height:13px; text-align:center; color:#f8fafc; }
-QProgressBar::chunk { background:#22d3ee; border-radius:7px; }
-)";
-
-
-static QString smartModalStyle(bool dark, const QString &specificRules = QString())
+static QString smartModalStyle(const QString &specificRules = QString())
 {
-    const QString background = dark ? "#1e293b" : "#ffffff";
-    const QString text = dark ? "#f8fafc" : "#111827";
-    const QString border = dark ? "#3b4a61" : "#c3ccd8";
-    const QString muted = dark ? "#a5b4c8" : "#4b5563";
-    const QString buttonBackground = dark ? "#273449" : "#ffffff";
-    const QString accent = dark ? "#22d3ee" : "#1d4ed8";
-    const QString pressed = dark ? "#33445e" : "#dce5f1";
-    const QString disabledText = dark ? "#64748b" : "#9ca3af";
-    const QString disabledBackground = dark ? "#1e293b" : "#e5e7eb";
-    const QString accentText = dark ? "#06222a" : "#ffffff";
-
-    // The dialog is explicitly marked WA_StyledBackground at creation so
-    // Qt paints this QDialog surface with the selected Smart CNC theme.
+    // Smart CNC uses the fixed Light Workshop theme.
     QString style = QString(
         "QDialog { background-color:%1; color:%2; border:2px solid %3; border-radius:14px; }"
         "QLabel { color:%2; background:transparent; border:0; }"
@@ -172,16 +132,16 @@ static QString smartModalStyle(bool dark, const QString &specificRules = QString
         "QPushButton:pressed { background:%7; }"
         "QPushButton:disabled { color:%8; background:%9; border-color:%3; }"
         "QPushButton[primary=\"true\"] { background:%6; color:%10; border-color:%6; }")
-        .arg(background)
-        .arg(text)
-        .arg(border)
-        .arg(muted)
-        .arg(buttonBackground)
-        .arg(accent)
-        .arg(pressed)
-        .arg(disabledText)
-        .arg(disabledBackground)
-        .arg(accentText);
+        .arg("#ffffff")
+        .arg("#111827")
+        .arg("#c3ccd8")
+        .arg("#4b5563")
+        .arg("#ffffff")
+        .arg("#1d4ed8")
+        .arg("#dce5f1")
+        .arg("#9ca3af")
+        .arg("#e5e7eb")
+        .arg("#ffffff");
 
     style += specificRules;
     return style;
@@ -193,7 +153,6 @@ SmartCncUi::SmartCncUi(QWidget *parent)
       m_heightMapHost(nullptr),
       m_heightMapTable(nullptr),
       m_pages(nullptr),
-      m_dark(false),
       m_jogStepXY(1.0),
       m_jogStepZ(0.1),
       m_toolChangeDialog(nullptr),
@@ -912,85 +871,13 @@ QWidget *SmartCncUi::buildSettingsPage()
     QWidget *page = new QWidget(this);
     page->setObjectName("smartSettingsPage");
     page->setAttribute(Qt::WA_StyledBackground, true);
+
     QVBoxLayout *layout = new QVBoxLayout(page);
     layout->setContentsMargins(10, 10, 10, 10);
-    layout->setSpacing(14);
-
-    QLabel *title = new QLabel(tr("Theme"), page);
-    title->setStyleSheet("font-size:20px; font-weight:700;");
-    layout->addWidget(title);
-
-    QGridLayout *themes = new QGridLayout();
-    themes->setSpacing(14);
-    themes->setContentsMargins(0, 0, 0, 0);
-
-    auto createThemeCard = [this, page, themes](
-        const QString &name, const QString &label,
-        const QString &outerColor, const QString &cardColor,
-        const QString &accentColor, const QString &lineColor,
-        int column) {
-        QPushButton *button = new QPushButton(page);
-        button->setObjectName(name);
-        button->setCheckable(true);
-        button->setFixedHeight(220);
-        button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-
-        QVBoxLayout *cardLayout = new QVBoxLayout(button);
-        cardLayout->setContentsMargins(10, 10, 10, 10);
-        cardLayout->setSpacing(12);
-
-        QFrame *preview = new QFrame(button);
-        preview->setObjectName(name + "Preview");
-        preview->setFixedSize(180, 100);
-        preview->setStyleSheet(
-            QString("QFrame#%1Preview { background:%2; border:2px solid %3; border-radius:12px; }")
-                .arg(name).arg(outerColor, lineColor));
-        QVBoxLayout *previewLayout = new QVBoxLayout(preview);
-        previewLayout->setContentsMargins(10, 10, 10, 10);
-        previewLayout->setSpacing(0);
-
-        QFrame *sampleCard = new QFrame(preview);
-        sampleCard->setObjectName(name + "SampleCard");
-        sampleCard->setStyleSheet(
-            QString("QFrame#%1SampleCard { background:%2; border:1px solid %3; border-radius:8px; }")
-                .arg(name).arg(cardColor, lineColor));
-        QVBoxLayout *sampleLayout = new QVBoxLayout(sampleCard);
-        sampleLayout->setContentsMargins(8, 8, 8, 8);
-        sampleLayout->addStretch(1);
-        QFrame *accentBar = new QFrame(sampleCard);
-        accentBar->setFixedHeight(18);
-        accentBar->setStyleSheet(QString("background:%1; border:0; border-radius:6px;").arg(accentColor));
-        sampleLayout->addWidget(accentBar);
-        previewLayout->addWidget(sampleCard);
-        preview->setAttribute(Qt::WA_TransparentForMouseEvents);
-        sampleCard->setAttribute(Qt::WA_TransparentForMouseEvents);
-        accentBar->setAttribute(Qt::WA_TransparentForMouseEvents);
-        cardLayout->addWidget(preview, 0, Qt::AlignHCenter);
-
-        QLabel *themeName = new QLabel(label, button);
-        themeName->setObjectName(name + "Name");
-        themeName->setAlignment(Qt::AlignCenter);
-        themeName->setStyleSheet("font-size:23px; font-weight:700;");
-        themeName->setAttribute(Qt::WA_TransparentForMouseEvents);
-        cardLayout->addWidget(themeName);
-
-        QLabel *selected = new QLabel(tr("SELECTED"), button);
-        selected->setObjectName(name + "Selected");
-        selected->setAlignment(Qt::AlignCenter);
-        selected->setStyleSheet("font-size:11px; font-weight:700;");
-        selected->setAttribute(Qt::WA_TransparentForMouseEvents);
-        cardLayout->addWidget(selected);
-        themes->addWidget(button, 0, column);
-    };
-
-    createThemeCard("btnThemeLight", tr("LIGHT WORKSHOP"),
-                    "#e9edf2", "#ffffff", "#1d4ed8", "#c3ccd8", 0);
-    createThemeCard("btnThemeDark", tr("NAVY CYAN"),
-                    "#0f172a", "#1e293b", "#22d3ee", "#3b4a61", 1);
-
-    layout->addLayout(themes);
     layout->addStretch(1);
 
+    // Maintenance remains a placeholder until the dedicated secure
+    // Raspberry Pi maintenance service is implemented.
     QPushButton *maintenance = makeButton("MAINTENANCE", "btnMaintenance", page, "primary");
     maintenance->setFixedHeight(110);
     maintenance->setStyleSheet("font-size:26px; font-weight:700;");
@@ -999,38 +886,8 @@ QWidget *SmartCncUi::buildSettingsPage()
         tr("Engineer authentication and Raspberry Pi desktop hand-off will be enabled with the maintenance service."));
     layout->addWidget(maintenance);
 
-    updateThemeCardSelection();
+    layout->addStretch(1);
     return page;
-}
-
-void SmartCncUi::updateThemeCardSelection()
-{
-    const QString selectedBorder = m_dark ? "#22d3ee" : "#1d4ed8";
-    const QString idleBorder = m_dark ? "#3b4a61" : "#c3ccd8";
-    const QStringList names = {"btnThemeLight", "btnThemeDark"};
-    for (int i = 0; i < names.size(); ++i) {
-        QPushButton *card = button(names.at(i));
-        if (!card)
-            continue;
-        const bool selected = (i == 1) == m_dark;
-        card->setChecked(selected);
-        card->setProperty("selectedTheme", selected);
-        const QString cardBackground = m_dark ? "#273449" : "#eef1f6";
-        const QString textColor = m_dark ? "#f8fafc" : "#111827";
-        card->setStyleSheet(QString(
-            "QPushButton { background:%3; color:%4; border:3px solid %1; border-radius:14px; padding:0; }"
-            "QPushButton:checked { border:3px solid %2; }"
-            "QPushButton:pressed { background:palette(midlight); }")
-                .arg(selected ? selectedBorder : idleBorder, selectedBorder,
-                     cardBackground, textColor));
-        if (QLabel *name = findChild<QLabel *>(names.at(i) + "Name"))
-            name->setStyleSheet(QString("font-size:23px; font-weight:700; color:%1;").arg(textColor));
-        if (QLabel *indicator = findChild<QLabel *>(names.at(i) + "Selected")) {
-            indicator->setStyleSheet(QString("font-size:11px; font-weight:700; color:%1;")
-                                          .arg(selectedBorder));
-            indicator->setVisible(selected);
-        }
-    }
 }
 
 QWidget *SmartCncUi::visualizerHost() const { return m_visualizerHost; }
@@ -1146,8 +1003,8 @@ void SmartCncUi::showPage(int page)
     m_pages->setCurrentIndex(page);
     const QString names[] = {"files","jog","probe","job","setting"};
     const QString icons[] = {"files","jog","probe","job","setting"};
-    const QColor normalIcon = m_dark ? QColor("#a5b4c8") : QColor("#4b5563");
-    const QColor activeIcon = m_dark ? QColor("#06222a") : QColor("#ffffff");
+    const QColor normalIcon("#4b5563");
+    const QColor activeIcon("#ffffff");
     for (int i=0;i<5;++i) {
         QToolButton *tab = navButton(QString("nav%1").arg(names[i]));
         if (tab) {
@@ -1172,7 +1029,7 @@ void SmartCncUi::setStatus(const QString &status, const QString &hint, bool conn
         const bool alarm = status.contains("Alarm", Qt::CaseInsensitive) ||
                            status.contains("Door", Qt::CaseInsensitive) ||
                            status.contains("Error", Qt::CaseInsensitive);
-        const QString background = m_dark ? "#1e293b" : "#ffffff";
+        const QString background = "#ffffff";
         const QString style = QString("QFrame#smartCard { background:%1; border:2px solid %2; border-radius:10px; }")
             .arg(background).arg(alarm ? "#dc2626" : connected ? "#16a34a" : "#9ca3af");
         if (style != m_lastStatusStyle) {
@@ -1247,7 +1104,6 @@ void SmartCncUi::showJobCompleteDialog(const QString &fileName, const QString &e
     dialog.setWindowModality(Qt::ApplicationModal);
     dialog.setFixedSize(460, 250);
     dialog.setStyleSheet(smartModalStyle(
-        m_dark,
         "QLabel#jobCompleteTitle { font-size:30px; font-weight:700; }"
         "QPushButton { min-height:84px; font-size:28px; font-weight:700; }"));
 
@@ -1296,7 +1152,6 @@ void SmartCncUi::showToolChangeDialog(bool hasJob, const QString &status, bool p
         dialog->setWindowModality(Qt::ApplicationModal);
         dialog->setFixedSize(600, 350);
         dialog->setStyleSheet(smartModalStyle(
-            m_dark,
             "QLabel#toolChangeTitle { font-size:26px; font-weight:700; }"
             "QLabel#toolChangeInstructions { font-size:18px; }"
             "QPushButton { min-height:88px; font-size:22px; font-weight:700; }"));
@@ -1533,8 +1388,7 @@ void SmartCncUi::setJobFiles(const QStringList &paths, const QString &loadedPath
         state->setProperty("muted", true);
         state->setStyleSheet(isActive
             ? "font-size:12px; font-weight:700; color:#dc2626;"
-            : QString("font-size:12px; font-weight:700; color:%1;")
-                  .arg(m_dark ? "#22d3ee" : "#1d4ed8"));
+            : "font-size:12px; font-weight:700; color:#1d4ed8;");
         state->setVisible(isActive || isLoaded);
         nameLayout->addWidget(state);
         table->setCellWidget(row, 0, nameCell);
@@ -1606,14 +1460,9 @@ void SmartCncUi::setHeightMapSummary(const QString &summary, int percent)
     }
 }
 
-void SmartCncUi::applyTheme(bool dark)
+void SmartCncUi::applyTheme()
 {
-    m_dark = dark;
-
-    // Use one application palette for every Qt-created popup/dialog in Smart CNC.
-    // The Smart UI itself keeps its detailed stylesheet; this palette makes
-    // QMessageBox, QInputDialog, QProgressDialog, QMenu and other standard
-    // Qt popups follow the same selected Light/Dark theme automatically.
+    // Use the fixed Light Workshop palette for every Qt-created popup/dialog.
     if (qApp) {
         if (!qApp->style() ||
             qApp->style()->objectName().compare("fusion", Qt::CaseInsensitive) != 0) {
@@ -1621,15 +1470,13 @@ void SmartCncUi::applyTheme(bool dark)
                 qApp->setStyle(fusion);
         }
 
-        const QColor window = dark ? QColor("#0f172a") : QColor("#e9edf2");
-        const QColor surface = dark ? QColor("#1e293b") : QColor("#ffffff");
-        const QColor alternate = dark ? QColor("#273449") : QColor("#f5f7fa");
-        const QColor text = dark ? QColor("#f8fafc") : QColor("#111827");
-        const QColor muted = dark ? QColor("#a5b4c8") : QColor("#4b5563");
-        const QColor border = dark ? QColor("#3b4a61") : QColor("#c3ccd8");
-        const QColor accent = dark ? QColor("#22d3ee") : QColor("#1d4ed8");
-        const QColor accentText = dark ? QColor("#06222a") : QColor("#ffffff");
-        const QColor disabled = dark ? QColor("#64748b") : QColor("#9ca3af");
+        const QColor window("#e9edf2");
+        const QColor surface("#ffffff");
+        const QColor alternate("#f5f7fa");
+        const QColor text("#111827");
+        const QColor border("#c3ccd8");
+        const QColor accent("#1d4ed8");
+        const QColor disabled("#9ca3af");
 
         QPalette palette;
         palette.setColor(QPalette::Window, window);
@@ -1639,12 +1486,12 @@ void SmartCncUi::applyTheme(bool dark)
         palette.setColor(QPalette::ToolTipBase, surface);
         palette.setColor(QPalette::ToolTipText, text);
         palette.setColor(QPalette::Text, text);
-        palette.setColor(QPalette::Button, dark ? alternate : surface);
+        palette.setColor(QPalette::Button, surface);
         palette.setColor(QPalette::ButtonText, text);
         palette.setColor(QPalette::BrightText, QColor("#ef4444"));
         palette.setColor(QPalette::Link, accent);
         palette.setColor(QPalette::Highlight, accent);
-        palette.setColor(QPalette::HighlightedText, accentText);
+        palette.setColor(QPalette::HighlightedText, QColor("#ffffff"));
         palette.setColor(QPalette::Mid, border);
         palette.setColor(QPalette::Dark, window);
         palette.setColor(QPalette::Light, surface);
@@ -1654,22 +1501,18 @@ void SmartCncUi::applyTheme(bool dark)
         qApp->setPalette(palette);
     }
 
-    setStyleSheet(dark ? QString::fromUtf8(kDarkStyle) : QString::fromUtf8(kLightStyle));
+    setStyleSheet(QString::fromUtf8(kLightStyle));
 
-    const QString axisAccent = dark ? "#22d3ee" : "#1d4ed8";
     for (const QString &axis : {QString("X"), QString("Y"), QString("Z")}) {
         if (QLabel *label = findChild<QLabel *>(QString("lblAxis%1").arg(axis)))
-            label->setStyleSheet(QString("font-size:18px; font-weight:700; color:%1;")
-                                     .arg(axisAccent));
+            label->setStyleSheet("font-size:18px; font-weight:700; color:#1d4ed8;");
     }
 
     m_lastStatusStyle.clear();
-    updateThemeCardSelection();
-    if (m_pages) showPage(m_pages->currentIndex());
+    if (m_pages)
+        showPage(m_pages->currentIndex());
 
-    // Re-polish the complete Smart CNC widget tree after changing the
-    // root stylesheet. This prevents child pages/cards from retaining the
-    // previous palette on the first launch.
+    // Re-polish the Smart CNC widget tree after applying the fixed palette.
     if (style()) {
         style()->unpolish(this);
         style()->polish(this);

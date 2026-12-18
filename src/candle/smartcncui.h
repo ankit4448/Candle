@@ -67,14 +67,13 @@ public:
     void setStorageInfo(qint64 totalBytes, qint64 availableBytes);
     void setSpindleActive(bool active);
     void setHeightMapSummary(const QString &summary, int percent);
-    void applyTheme(bool dark);
+    void applyTheme();
 
 private:
     QWidget *m_visualizerHost;
     QWidget *m_heightMapHost;
     QTableView *m_heightMapTable;
     QStackedWidget *m_pages;
-    bool m_dark;
     double m_jogStepXY;
     double m_jogStepZ;
     QDialog *m_toolChangeDialog;
@@ -98,7 +97,6 @@ private:
     QWidget *buildProbePage();
     QWidget *buildJobPage();
     QWidget *buildSettingsPage();
-    void updateThemeCardSelection();
 };
 
 #endif

@@ -1383,43 +1383,14 @@ void frmMain::initSmartUi()
         updateSmartUi();
     });
 
-    auto saveThemePreference = [this](bool dark) {
-        m_smartUi->applyTheme(dark);
+    // The customer-facing Smart CNC UI has one fixed Light Workshop theme.
+    m_smartUi->applyTheme();
 
-        QSettings settings;
-        settings.beginGroup("General");
-        settings.setValue("smartTheme", dark ? "navy-cyan" : "light-workshop");
-        // Retain the legacy flag so older development builds keep the same theme.
-        settings.setValue("smartThemeDark", dark);
-        settings.endGroup();
-        settings.sync();
-
-        if (settings.status() != QSettings::NoError)
-            m_smartUi->showToast(tr("Theme applied, but could not be saved."));
-        else
-            m_smartUi->showToast(dark ? tr("Navy Cyan theme saved.") :
-                                        tr("Light Workshop theme saved."));
-    };
-    connect(m_smartUi->button("btnThemeLight"), &QPushButton::clicked,
-            this, [saveThemePreference] { saveThemePreference(false); });
-    connect(m_smartUi->button("btnThemeDark"), &QPushButton::clicked,
-            this, [saveThemePreference] { saveThemePreference(true); });
-
-    QSettings settings;
-    settings.beginGroup("General");
-    const QString savedTheme = settings.value("smartTheme").toString();
-    const bool darkTheme = savedTheme.isEmpty()
-        ? settings.value("smartThemeDark", false).toBool()
-        : savedTheme.compare("navy-cyan", Qt::CaseInsensitive) == 0;
-    settings.endGroup();
-    m_smartUi->applyTheme(darkTheme);
-
-    // Reapply the persisted theme after the main window has entered its
-    // first event-loop/layout pass, so every Smart page paints consistently
-    // on startup rather than waiting for a manual theme selection.
-    QTimer::singleShot(0, this, [this, darkTheme] {
+    // Reapply the fixed palette after the first event-loop/layout pass so
+    // all Smart CNC pages and standard Qt popups use the same light palette.
+    QTimer::singleShot(0, this, [this] {
         if (m_smartUi)
-            m_smartUi->applyTheme(darkTheme);
+            m_smartUi->applyTheme();
     });
 
     // Poll only the presentation layer; Candle remains the source of truth for machine state.

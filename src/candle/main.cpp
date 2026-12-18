@@ -76,7 +76,9 @@ int main(int argc, char *argv[])
     const bool maintenanceReturn = startupArguments.contains(QStringLiteral("--maintenance-return"));
     const bool kioskLaunch = maintenanceReturn ||
         startupArguments.contains(QStringLiteral("--kiosk"));
-    if (maintenanceReturn) {
+    const bool authenticationRequired =
+        !startupArguments.contains(QStringLiteral("--kiosk"));
+    if (authenticationRequired) {
         bool accepted = false;
         QString password = QInputDialog::getText(
             nullptr, QObject::tr("Return to Smart PCB CNC"),

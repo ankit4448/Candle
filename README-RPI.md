@@ -209,7 +209,7 @@ cp /usr/share/applications/smart-pcb-cnc.desktop ~/Desktop/
 chmod +x ~/Desktop/smart-pcb-cnc.desktop
 ```
 
-The return launcher uses `makediy --maintenance-return`. For a future kiosk autostart entry, `makediy --kiosk` opens the machine UI full-screen without a login prompt during boot; kiosk autostart itself is still a separate installation phase. Do not run MakeDIY with `sudo`.
+The return launcher uses `makediy --maintenance-return`. Normal desktop/terminal application launches also require engineer authentication. Only the dedicated `makediy --kiosk` startup argument skips the prompt for a trusted kiosk autostart; kiosk autostart itself is still a separate installation phase. The window close button and `Alt+F4` also require engineer authentication. Do not run MakeDIY with `sudo`.
 
 If authentication reports that the service is unavailable, check that the service is active and that the logged-in desktop session has the `smartpcb-maintenance` group. Group membership changes require signing out and signing in again.
 

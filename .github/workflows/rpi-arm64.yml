@@ -68,6 +68,31 @@ jobs:
               print(f"Python syntax OK: {script}")
           PYTHON
 
+      - name: Validate Maintenance Mode routing and Kiosk startup
+        shell: bash
+        run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+
+          main = Path("src/candle/main.cpp").read_text(encoding="utf-8")
+          controller = Path("src/candle/smartcnccontroller.cpp").read_text(encoding="utf-8")
+          workflow = Path(".github/workflows/rpi-arm64.yml").read_text(encoding="utf-8")
+
+          assert "const bool maintenanceReturn = startupArguments.contains" in main
+          assert "!maintenanceReturn &&" in main
+          assert "startupArguments.contains(QStringLiteral(\"--kiosk\"))" in main
+          assert "if (kioskLaunch)" in main and "w.showFullScreen();" in main
+          assert "SmartMaintenanceAuth::authenticate(QStringLiteral(\"enter\")" in controller
+          assert "Exec=/usr/local/bin/makediy --maintenance-return" in workflow
+          assert "Exec=/usr/local/bin/makediy --kiosk" in workflow
+          assert "/etc/xdg/autostart/smart-pcb-cnc-kiosk.desktop" in workflow
+
+          print("PASS: cold-boot Kiosk autostart uses --kiosk.")
+          print("PASS: Kiosk-to-Maintenance still verifies the engineer password.")
+          print("PASS: --maintenance-return bypasses the startup password gate.")
+          print("PASS: returned Kiosk starts full-screen and boot autostart is installed.")
+          PYTHON
+
       - name: Configure CMake
         shell: bash
         run: |
@@ -128,6 +153,24 @@ jobs:
           Terminal=false
           Categories=Science;Engineering;Utility;
           StartupNotify=true
+          DESKTOP
+
+          # Start MakeDIY in full-screen Kiosk Mode when the graphical desktop
+          # session is created. The --kiosk flag is a trusted startup path and
+          # does not weaken Kiosk-to-Maintenance authentication.
+          install -D -m 0644 /dev/stdin \
+            "${PACKAGE_ROOT}/etc/xdg/autostart/smart-pcb-cnc-kiosk.desktop" <<'DESKTOP'
+          [Desktop Entry]
+          Version=1.0
+          Type=Application
+          Name=Smart PCB CNC Kiosk
+          Comment=Start the machine interface at desktop login
+          Exec=/usr/local/bin/makediy --kiosk
+          TryExec=/usr/local/bin/makediy
+          Icon=smart-pcb-cnc
+          Terminal=false
+          StartupNotify=false
+          X-GNOME-Autostart-enabled=true
           DESKTOP
 
           cat > "${PACKAGE_ROOT}/DEBIAN/postinst" <<'POSTINST'

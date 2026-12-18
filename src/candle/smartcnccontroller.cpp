@@ -696,8 +696,8 @@ void frmMain::initSmartUi()
 
         QMessageBox::information(this, tr("Maintenance Mode"),
             tr("Engineer authentication successful. MakeDIY will now close.\n"
-               "Use the desktop shortcut 'Return to Smart PCB CNC (Engineer)' to return; "
-               "the engineer password will be required again."));
+               "Use the desktop shortcut 'Return to Smart PCB CNC (Engineer)' to return "
+               "directly to Machine Mode without another password prompt."));
         m_smartExitAuthorized = true;
         close();
     });

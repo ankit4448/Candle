@@ -76,7 +76,11 @@ int main(int argc, char *argv[])
     const bool maintenanceReturn = startupArguments.contains(QStringLiteral("--maintenance-return"));
     const bool kioskLaunch = maintenanceReturn ||
         startupArguments.contains(QStringLiteral("--kiosk"));
+    // A trusted kiosk launch and the desktop return launcher must open
+    // Machine Mode without an engineer prompt. All other direct Linux launches
+    // retain the existing authentication gate.
     const bool authenticationRequired =
+        !maintenanceReturn &&
         !startupArguments.contains(QStringLiteral("--kiosk"));
     if (authenticationRequired) {
         bool accepted = false;

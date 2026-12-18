@@ -199,7 +199,7 @@ sudo /usr/sbin/smart-pcb-cnc-maintenance-setup --replace
 2. Confirm that the CNC is idle, the spindle is OFF, and no job, homing, probing, area-check, or tool-change sequence is active.
 3. Enter the engineer password in the masked prompt.
 4. After backend verification, MakeDIY closes cleanly and exposes the Raspberry Pi desktop. The GRBL serial connection is closed; this does not switch off the external motor-driver power supply.
-5. On the desktop, launch **Return to Smart PCB CNC (Engineer)** from the applications menu. This asks for the engineer password again and opens the machine UI full-screen.
+5. On the desktop, launch **Return to Smart PCB CNC (Engineer)** from the applications menu. It opens the machine UI full-screen directly, without asking for the engineer password again.
 
 A desktop shortcut can be placed on the desktop with:
 
@@ -209,7 +209,7 @@ cp /usr/share/applications/smart-pcb-cnc.desktop ~/Desktop/
 chmod +x ~/Desktop/smart-pcb-cnc.desktop
 ```
 
-The return launcher uses `makediy --maintenance-return`. Normal desktop/terminal application launches also require engineer authentication. Only the dedicated `makediy --kiosk` startup argument skips the prompt for a trusted kiosk autostart; kiosk autostart itself is still a separate installation phase. The window close button and `Alt+F4` also require engineer authentication. Do not run MakeDIY with `sudo`.
+The return launcher uses `makediy --maintenance-return` and bypasses only the Desktop-to-Kiosk password prompt. Kiosk-to-Desktop remains protected by the engineer password check in MakeDIY and the root-owned authentication service. Other direct desktop/terminal launches without a trusted startup argument retain the existing authentication gate. The ARM64 package installs `/etc/xdg/autostart/smart-pcb-cnc-kiosk.desktop`, which starts `makediy --kiosk` full-screen when the graphical desktop session begins. For cold boot, the machine account must have graphical desktop auto-login enabled; the kiosk autostart runs after that session starts. The window close button and `Alt+F4` retain their existing protection. Do not run MakeDIY with `sudo`.
 
 If authentication reports that the service is unavailable, check that the service is active and that the logged-in desktop session has the `smartpcb-maintenance` group. Group membership changes require signing out and signing in again.
 
@@ -238,13 +238,13 @@ For an offline Pi, download the new `.deb` on the laptop, copy it to the Pi, and
 
 These items are intentionally not marked complete until they are tested on the actual Pi:
 
-- **Maintenance Mode on hardware:** verify first-time password provisioning, the root-owned authentication service, desktop hand-off, and password-protected return on the actual Pi.
+- **Maintenance Mode on hardware:** verify first-time password provisioning, the root-owned authentication service, password-protected Kiosk-to-Desktop hand-off, and password-free Desktop-to-Kiosk return on the actual Pi.
 - **Shutdown Machine:** confirm that the application can request a full Raspberry Pi OS shutdown under the normal desktop user. The UI code requests an operating-system shutdown; it does not cut power to the external CNC motor-driver supply.
-- **Kiosk boot:** manufacturer splash/logo followed by the Smart PCB CNC interface without exposing the normal desktop to the customer.
+- **Kiosk boot:** confirm graphical desktop auto-login and the packaged system-wide autostart open the Smart PCB CNC interface full-screen after cold boot without an engineer password prompt.
 - **Touchscreen validation:** on-screen keyboard, touch sizing, display orientation, and all popup dialogs.
 - **Machine validation:** Arduino serial connection, native G-code visualizer/OpenGL, jog, Z-Probe, Height Map, Start/Pause/Resume/Abort.
 
-The Maintenance Mode code and secure provisioning path are now included, but do not mark the feature hardware-verified until the actual Raspberry Pi authentication, desktop hand-off, return flow, and recovery path have been tested. Customer kiosk boot is still a separate phase.
+The Maintenance Mode code and secure provisioning path are included. Keep the physical cold-boot, Kiosk-to-Desktop, Desktop-to-Kiosk, and post-return reboot checks marked pending until they have been executed on the actual machine.
 
 ## 11. Development and troubleshooting
 

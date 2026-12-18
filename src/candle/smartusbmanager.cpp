@@ -549,7 +549,7 @@ void SmartUsbDriveManager::copyFile(const QString &sourcePath)
 
     m_copyDestination = new QTemporaryFile(
         QDir(m_jobsDirectory).filePath(QStringLiteral(".smart-usb-copy-XXXXXX")), this);
-    if (!m_copyDestination->open(QIODevice::WriteOnly)) {
+    if (!m_copyDestination->open()) {
         const QString reason = m_copyDestination->errorString();
         delete m_copyDestination;
         m_copyDestination = nullptr;

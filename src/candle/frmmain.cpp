@@ -4682,12 +4682,14 @@ void frmMain::applySettings()
         }").arg(qRound(consoleButtonSize * 0.6)));
 
     // Apply connection settings
+    QString serialPortName = m_settings->port();
 #ifdef Q_OS_LINUX
     if (m_settings->connectionType() == ConnectionType::SerialPort)
     {
-        // The controller may enumerate as ttyUSB0 or ttyUSB1 depending on
-        // which Raspberry Pi USB socket is used. Resolve it by USB identity.
-        m_settings->setPort(detectSmartCncSerialPort());
+        // On the Raspberry Pi, never trust a stale ttyUSB name. Only use the
+        // port belonging to the known controller adapter; an empty result
+        // leaves the connection waiting for that adapter to appear.
+        serialPortName = detectSmartCncSerialPort();
     }
 #endif
 
@@ -4701,14 +4703,14 @@ void frmMain::applySettings()
             auto serialPortConnection = qobject_cast<SerialPortConnection*>(m_currentConnection);
             if (m_currentConnection && serialPortConnection) {
                 // Check if serial port settings changed
-                connectionSettingsChanged = (m_settings->port() != serialPortConnection->portName()
+                connectionSettingsChanged = (serialPortName != serialPortConnection->portName()
                     || m_settings->baud() != serialPortConnection->baudRate());
 
                 if (connectionSettingsChanged) {
                     if (serialPortConnection->isConnected())
                         serialPortConnection->disconnect();
 
-                    serialPortConnection->setPortName(m_settings->port());
+                    serialPortConnection->setPortName(serialPortName);
                     serialPortConnection->setBaudRate(m_settings->baud());
                 }
             } else {
@@ -4717,7 +4719,7 @@ void frmMain::applySettings()
                     m_currentConnection->disconnect();
                     delete m_currentConnection;
                 }
-                m_currentConnection = new SerialPortConnection(m_settings->port(), m_settings->baud());
+                m_currentConnection = new SerialPortConnection(serialPortName, m_settings->baud());
                 newConnectionCreated = true;
             }
         }

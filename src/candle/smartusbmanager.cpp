@@ -468,8 +468,13 @@ QString SmartUsbDriveManager::uniqueDestinationPath(const QString &fileName) con
 {
     const QFileInfo sourceInfo(fileName);
     const QString base = sourceInfo.completeBaseName();
-    const QString suffix = sourceInfo.suffix();
-    QString candidate = QDir(m_jobsDirectory).filePath(sourceInfo.fileName());
+    // The internal Jobs list uses lowercase QDir name patterns on Linux.
+    // Normalize only the copied filename; the USB source file is never changed.
+    const QString suffix = sourceInfo.suffix().toLower();
+    const QString normalizedName = suffix.isEmpty()
+        ? sourceInfo.fileName()
+        : base + QLatin1Char('.') + suffix;
+    QString candidate = QDir(m_jobsDirectory).filePath(normalizedName);
     int copyIndex = 2;
     while (QFileInfo::exists(candidate) || QFileInfo(candidate).isSymLink()) {
         const QString uniqueName = suffix.isEmpty()

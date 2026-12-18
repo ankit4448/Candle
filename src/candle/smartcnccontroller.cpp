@@ -1,4 +1,5 @@
 #include "frmmain.h"
+#include <QInputDialog>
 #include "ui_frmmain.h"
 #include "smartcncui.h"
 #include "smartmaintenanceauth.h"

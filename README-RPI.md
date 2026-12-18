@@ -125,7 +125,29 @@ systemctl status pcb-upload.service
 
 If an uploaded file does not appear, first verify that the upload service and the GUI application are running as the same Linux user and that the file exists in that user's `~/CNC/Jobs` folder.
 
-## 7. Updating after future customizations
+
+## 7. USB pen-drive transfer on the FILE page
+
+The Smart PCB CNC FILE page detects USB mass-storage devices and lists supported G-code files from their mounted filesystems. If a supported filesystem is not mounted yet, the application requests a mount through UDisks2 using the logged-in desktop user's PolicyKit authorization. It does not assume a fixed `/media/username` mount path and does not run the GUI as root.
+
+Supported extensions match the internal Jobs list:
+
+`.nc`, `.gcode`, `.ngc`, `.tap`, `.txt`, `.gc`, `.cnc`
+
+To transfer a file:
+
+1. Insert the USB pen drive into a Raspberry Pi USB host port.
+2. Open FILE and select the detected USB drive. Multiple USB drives can be selected from the drive list.
+3. Press **COPY TO MACHINE** beside the required G-code file.
+4. The application copies the file into `~/CNC/Jobs`. It never runs G-code directly from removable media.
+5. The copy is written atomically. The file appears in the internal Jobs list only after the full copy has been committed. Duplicate names receive a unique suffix; existing files are not overwritten.
+6. Use **SAFE EJECT** before physically removing the pen drive. Safe eject is disabled during a copy and unmounts the USB filesystems before requesting UDisks2 drive power-off.
+
+If the USB drive is removed during a copy, the temporary destination is cancelled and the incomplete file is not added to the Jobs list. The existing Wi-Fi upload portal and internal Jobs files continue to work when no USB drive is connected.
+
+The ARM64 package includes the `udisks2` and `util-linux` runtime dependencies. Mount/eject authorization depends on the Raspberry Pi desktop session and its PolicyKit configuration. Do not launch MakeDIY with `sudo`.
+
+## 8. Updating after future customizations
 
 Future Linux code changes will be made on this branch. Each new commit automatically builds a new ARM64 package and publishes it as the latest Raspberry Pi installer after a successful build.
 
@@ -146,7 +168,7 @@ You do not need to clone the repository, compile on the Pi, or reinstall Raspber
 
 For an offline Pi, download the new `.deb` on the laptop, copy it to the Pi, and use the offline installation command in section 3.
 
-## 8. Features that still need Raspberry Pi integration/testing
+## 9. Features that still need Raspberry Pi integration/testing
 
 These items are intentionally not marked complete until they are tested on the actual Pi:
 
@@ -158,7 +180,7 @@ These items are intentionally not marked complete until they are tested on the a
 
 Do not expose Maintenance or customer kiosk mode as complete until the authentication, privilege boundary, recovery path, and full power-off behaviour have been tested on the Pi.
 
-## 9. Development and troubleshooting
+## 10. Development and troubleshooting
 
 - Make Linux/Raspberry Pi changes only in `smart-pcb-cnc-rpi-linux`.
 - Keep the Windows branch unchanged.

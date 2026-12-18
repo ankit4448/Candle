@@ -182,7 +182,9 @@ jobs:
           for old, new in renamed.items():
               dependencies = re.sub(rf"\b{re.escape(old)}\b", f"{old} | {new}", dependencies)
 
-          dependencies = dependencies + ", libqt5sql5-sqlite"
+          # UDisks2 supplies unprivileged, PolicyKit-authorized USB mount/eject.
+          # util-linux supplies lsblk for removable-device discovery.
+          dependencies = dependencies + ", libqt5sql5-sqlite, udisks2, util-linux"
           control = "\n".join([
               "Package: smart-pcb-cnc",
               f"Version: {os.environ['PACKAGE_VERSION']}",

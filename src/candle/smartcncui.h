@@ -65,6 +65,17 @@ public:
     void setJobFiles(const QStringList &paths, const QString &loadedPath,
                      const QString &activePath, bool actionsEnabled);
     void setStorageInfo(qint64 totalBytes, qint64 availableBytes);
+    void setUsbDriveList(const QStringList &devices, const QStringList &labels,
+                         const QString &selectedDevice);
+    void setUsbFiles(const QStringList &paths, const QStringList &displayNames,
+                     const QStringList &sizes, bool enabled);
+    void setUsbStatus(const QString &status, int progress, bool copyBusy,
+                      bool ejectEnabled);
+    void setUsbManagerHandlers(
+        const std::function<void(const QString &)> &copyHandler,
+        const std::function<void(const QString &)> &selectHandler,
+        const std::function<void()> &ejectHandler,
+        const std::function<void()> &refreshHandler);
     void setSpindleActive(bool active);
     void setHeightMapSummary(const QString &summary, int percent);
     void applyTheme();
@@ -82,6 +93,12 @@ private:
     QLabel *m_toastLabel;
     QString m_lastStatusStyle;
     QString m_lastJobFilesSignature;
+    QString m_lastUsbDriveSignature;
+    QString m_lastUsbFilesSignature;
+    std::function<void(const QString &)> m_copyUsbFileHandler;
+    std::function<void(const QString &)> m_selectUsbDriveHandler;
+    std::function<void()> m_ejectUsbDriveHandler;
+    std::function<void()> m_refreshUsbDriveHandler;
     std::function<void(const QString &)> m_loadJobFileHandler;
     std::function<void(const QString &)> m_deleteJobFileHandler;
     std::function<void()> m_refreshJobFilesHandler;

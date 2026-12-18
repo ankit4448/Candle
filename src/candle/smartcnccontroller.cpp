@@ -1,6 +1,7 @@
 #include "frmmain.h"
 #include "ui_frmmain.h"
 #include "smartcncui.h"
+#include "smartusbmanager.h"
 
 #include <QComboBox>
 #include <QDoubleSpinBox>
@@ -512,6 +513,31 @@ void frmMain::initSmartUi()
     m_smartUi->setFileManagerHandlers(
         loadProgramFromPath, deleteJobFile,
         [this] { refreshSmartJobFiles(); });
+
+    // USB transfers use the existing Jobs directory. The uploader service is
+    // independent and is intentionally not modified by the desktop application.
+    SmartUsbDriveManager *usbManager =
+        new SmartUsbDriveManager(smartJobsDirectory(), this);
+    m_smartUi->setUsbManagerHandlers(
+        [usbManager](const QString &path) { usbManager->copyFile(path); },
+        [usbManager](const QString &device) { usbManager->selectDrive(device); },
+        [usbManager] { usbManager->ejectSelected(); },
+        [usbManager] { usbManager->refresh(); });
+    connect(usbManager, &SmartUsbDriveManager::drivesUpdated,
+            m_smartUi, &SmartCncUi::setUsbDriveList);
+    connect(usbManager, &SmartUsbDriveManager::filesUpdated,
+            m_smartUi, &SmartCncUi::setUsbFiles);
+    connect(usbManager, &SmartUsbDriveManager::statusUpdated,
+            m_smartUi, &SmartCncUi::setUsbStatus);
+    connect(usbManager, &SmartUsbDriveManager::copyCompleted, this,
+            [this](const QString &destinationPath) {
+        refreshSmartJobFiles();
+        if (m_smartUi)
+            m_smartUi->showToast(tr("Copied to CNC/Jobs: %1")
+                                     .arg(QFileInfo(destinationPath).fileName()));
+    });
+    usbManager->start();
+
     refreshSmartJobFiles();
 
     // The browser upload service saves atomically into CNC/Jobs. Poll the

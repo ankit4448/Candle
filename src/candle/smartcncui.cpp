@@ -399,6 +399,106 @@ QWidget *SmartCncUi::buildFilesPage()
     storageLayout->addWidget(uploadHint);
     layout->addWidget(storage);
 
+    QFrame *usbCard = qobject_cast<QFrame *>(makeCard(page));
+    usbCard->setFixedHeight(168);
+    QVBoxLayout *usbLayout = new QVBoxLayout(usbCard);
+    usbLayout->setContentsMargins(10, 7, 10, 7);
+    usbLayout->setSpacing(4);
+
+    QHBoxLayout *usbHeading = new QHBoxLayout();
+    usbHeading->setContentsMargins(2, 0, 2, 0);
+    QLabel *usbTitle = new QLabel(tr("USB DRIVE"), usbCard);
+    usbTitle->setStyleSheet("font-size:16px; font-weight:800;");
+    usbHeading->addWidget(usbTitle);
+
+    QComboBox *usbDrive = new QComboBox(usbCard);
+    usbDrive->setObjectName("cboUsbDrive");
+    usbDrive->setMinimumSize(250, 36);
+    usbDrive->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    usbDrive->addItem(tr("No USB drive connected"), QString());
+    usbDrive->setEnabled(false);
+    usbHeading->addWidget(usbDrive, 1);
+
+    QPushButton *refreshUsb = makeButton(tr("REFRESH"), "btnRefreshUsb", usbCard);
+    refreshUsb->setMinimumSize(92, 36);
+    refreshUsb->setStyleSheet("font-size:12px; font-weight:700;");
+    usbHeading->addWidget(refreshUsb);
+
+    QPushButton *ejectUsb = makeButton(tr("SAFE EJECT"), "btnEjectUsb", usbCard);
+    ejectUsb->setMinimumSize(112, 36);
+    ejectUsb->setStyleSheet("font-size:12px; font-weight:800;");
+    ejectUsb->setEnabled(false);
+    usbHeading->addWidget(ejectUsb);
+    usbLayout->addLayout(usbHeading);
+
+    QHBoxLayout *usbStatusRow = new QHBoxLayout();
+    usbStatusRow->setContentsMargins(2, 0, 2, 0);
+    QLabel *usbStatus = new QLabel(
+        tr("USB drive disconnected. Insert a USB pen drive to browse G-code files."),
+        usbCard);
+    usbStatus->setObjectName("lblUsbStatus");
+    usbStatus->setProperty("muted", true);
+    usbStatus->setStyleSheet("font-size:12px; font-weight:600;");
+    usbStatus->setWordWrap(false);
+    usbStatusRow->addWidget(usbStatus, 1);
+
+    QProgressBar *usbProgress = new QProgressBar(usbCard);
+    usbProgress->setObjectName("barUsbCopyProgress");
+    usbProgress->setRange(0, 100);
+    usbProgress->setValue(0);
+    usbProgress->setTextVisible(false);
+    usbProgress->setFixedSize(135, 10);
+    usbProgress->hide();
+    usbStatusRow->addWidget(usbProgress, 0);
+    usbLayout->addLayout(usbStatusRow);
+
+    QTableWidget *usbTable = new QTableWidget(0, 3, usbCard);
+    usbTable->setObjectName("usbFilesTable");
+    usbTable->setHorizontalHeaderLabels({tr("USB file"), tr("Size"), tr("Action")});
+    usbTable->verticalHeader()->hide();
+    usbTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
+    usbTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Fixed);
+    usbTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Fixed);
+    usbTable->setColumnWidth(1, 88);
+    usbTable->setColumnWidth(2, 178);
+    usbTable->horizontalHeader()->setMinimumHeight(25);
+    usbTable->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    usbTable->verticalHeader()->setDefaultSectionSize(38);
+    usbTable->setShowGrid(false);
+    usbTable->setFrameShape(QFrame::NoFrame);
+    usbTable->setSelectionMode(QAbstractItemView::NoSelection);
+    usbTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    usbTable->setFocusPolicy(Qt::NoFocus);
+    usbTable->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    usbTable->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    usbTable->setAlternatingRowColors(false);
+    usbLayout->addWidget(usbTable, 1);
+
+    QLabel *usbEmpty = new QLabel(tr("No supported G-code files on the selected USB drive."),
+                                  usbCard);
+    usbEmpty->setObjectName("lblUsbFilesEmpty");
+    usbEmpty->setProperty("muted", true);
+    usbEmpty->setAlignment(Qt::AlignCenter);
+    usbEmpty->setStyleSheet("font-size:12px;");
+    usbEmpty->setMinimumHeight(30);
+    usbEmpty->hide();
+    usbLayout->addWidget(usbEmpty);
+    layout->addWidget(usbCard);
+
+    connect(usbDrive, qOverload<int>(&QComboBox::currentIndexChanged), this,
+            [this, usbDrive](int index) {
+        if (m_selectUsbDriveHandler)
+            m_selectUsbDriveHandler(usbDrive->itemData(index).toString());
+    });
+    connect(refreshUsb, &QPushButton::clicked, this, [this] {
+        if (m_refreshUsbDriveHandler)
+            m_refreshUsbDriveHandler();
+    });
+    connect(ejectUsb, &QPushButton::clicked, this, [this] {
+        if (m_ejectUsbDriveHandler)
+            m_ejectUsbDriveHandler();
+    });
+
     QFrame *listCard = qobject_cast<QFrame *>(makeCard(page));
     QVBoxLayout *listLayout = new QVBoxLayout(listCard);
     listLayout->setContentsMargins(12, 8, 12, 9);
@@ -1440,6 +1540,153 @@ void SmartCncUi::setJobFiles(const QStringList &paths, const QString &loadedPath
     empty->setVisible(!hasFiles);
 }
 
+
+void SmartCncUi::setUsbManagerHandlers(
+    const std::function<void(const QString &)> &copyHandler,
+    const std::function<void(const QString &)> &selectHandler,
+    const std::function<void()> &ejectHandler,
+    const std::function<void()> &refreshHandler)
+{
+    m_copyUsbFileHandler = copyHandler;
+    m_selectUsbDriveHandler = selectHandler;
+    m_ejectUsbDriveHandler = ejectHandler;
+    m_refreshUsbDriveHandler = refreshHandler;
+}
+
+void SmartCncUi::setUsbDriveList(const QStringList &devices,
+                                 const QStringList &labels,
+                                 const QString &selectedDevice)
+{
+    QComboBox *combo = findChild<QComboBox *>(QStringLiteral("cboUsbDrive"));
+    if (!combo)
+        return;
+
+    QString signature;
+    for (int i = 0; i < devices.size(); ++i)
+        signature += devices.at(i) + QLatin1Char('|') +
+            (i < labels.size() ? labels.at(i) : devices.at(i)) + QLatin1Char(';');
+    if (signature != m_lastUsbDriveSignature) {
+        m_lastUsbDriveSignature = signature;
+        const QSignalBlocker blocker(combo);
+        combo->clear();
+        for (int i = 0; i < devices.size(); ++i)
+            combo->addItem(i < labels.size() ? labels.at(i) : devices.at(i), devices.at(i));
+        if (combo->count() == 0)
+            combo->addItem(tr("No USB drive connected"), QString());
+    }
+
+    int selectedIndex = -1;
+    for (int i = 0; i < combo->count(); ++i) {
+        if (combo->itemData(i).toString() == selectedDevice) {
+            selectedIndex = i;
+            break;
+        }
+    }
+    {
+        const QSignalBlocker blocker(combo);
+        combo->setCurrentIndex(selectedIndex >= 0 ? selectedIndex : 0);
+    }
+    combo->setEnabled(!devices.isEmpty());
+}
+
+void SmartCncUi::setUsbFiles(const QStringList &paths,
+                             const QStringList &displayNames,
+                             const QStringList &sizes,
+                             bool enabled)
+{
+    QTableWidget *table = findChild<QTableWidget *>(QStringLiteral("usbFilesTable"));
+    QLabel *empty = findChild<QLabel *>(QStringLiteral("lblUsbFilesEmpty"));
+    if (!table || !empty)
+        return;
+
+    QString signature = enabled ? QStringLiteral("1|") : QStringLiteral("0|");
+    for (int i = 0; i < paths.size(); ++i) {
+        signature += paths.at(i) + QLatin1Char('|');
+        if (i < sizes.size())
+            signature += sizes.at(i);
+        signature += QLatin1Char(';');
+    }
+    if (signature != m_lastUsbFilesSignature) {
+        m_lastUsbFilesSignature = signature;
+        table->setRowCount(0);
+        for (int i = 0; i < paths.size(); ++i) {
+            const QString path = paths.at(i);
+            const QString displayName = i < displayNames.size()
+                ? displayNames.at(i) : QFileInfo(path).fileName();
+            const QString sizeText = i < sizes.size() ? sizes.at(i) : QString();
+
+            const int row = table->rowCount();
+            table->insertRow(row);
+            table->setRowHeight(row, 38);
+
+            QLabel *name = new QLabel(displayName, table);
+            name->setStyleSheet("font-size:14px; font-weight:700;");
+            name->setToolTip(path);
+            name->setContentsMargins(5, 0, 3, 0);
+            table->setCellWidget(row, 0, name);
+
+            QLabel *size = new QLabel(sizeText, table);
+            size->setAlignment(Qt::AlignCenter);
+            size->setStyleSheet("font:12px 'Consolas','Courier New',monospace;");
+            table->setCellWidget(row, 1, size);
+
+            QPushButton *copy = makeButton(tr("COPY TO MACHINE"), "btnCopyUsbFile", table,
+                                           QStringLiteral("primary"));
+            copy->setMinimumHeight(32);
+            copy->setStyleSheet("font-size:11px; font-weight:800;");
+            copy->setEnabled(enabled);
+            connect(copy, &QPushButton::clicked, this, [this, path] {
+                if (m_copyUsbFileHandler)
+                    m_copyUsbFileHandler(path);
+            });
+            table->setCellWidget(row, 2, copy);
+        }
+    } else {
+        for (int row = 0; row < table->rowCount(); ++row) {
+            if (QWidget *cell = table->cellWidget(row, 2)) {
+                if (QPushButton *copy = cell->findChild<QPushButton *>())
+                    copy->setEnabled(enabled);
+            }
+        }
+    }
+
+    const bool hasFiles = table->rowCount() > 0;
+    table->setVisible(hasFiles);
+    empty->setVisible(!hasFiles);
+    if (!hasFiles)
+        empty->setText(tr("No supported G-code files on the selected USB drive."));
+}
+
+void SmartCncUi::setUsbStatus(const QString &status, int progress,
+                              bool copyBusy, bool ejectEnabled)
+{
+    if (QLabel *label = findChild<QLabel *>(QStringLiteral("lblUsbStatus")))
+        label->setText(status);
+
+    if (QProgressBar *bar = findChild<QProgressBar *>(QStringLiteral("barUsbCopyProgress"))) {
+        bar->setVisible(copyBusy || progress >= 0);
+        if (progress >= 0)
+            bar->setValue(qBound(0, progress, 100));
+    }
+
+    if (QPushButton *eject = button(QStringLiteral("btnEjectUsb")))
+        eject->setEnabled(ejectEnabled && !copyBusy);
+    if (QPushButton *refresh = button(QStringLiteral("btnRefreshUsb")))
+        refresh->setEnabled(!copyBusy);
+    if (QComboBox *combo = findChild<QComboBox *>(QStringLiteral("cboUsbDrive")))
+        combo->setEnabled(!copyBusy && combo->count() > 0 &&
+                          !combo->itemData(0).toString().isEmpty());
+
+    QTableWidget *table = findChild<QTableWidget *>(QStringLiteral("usbFilesTable"));
+    if (table) {
+        for (int row = 0; row < table->rowCount(); ++row) {
+            QWidget *cell = table->cellWidget(row, 2);
+            QPushButton *copy = cell ? cell->findChild<QPushButton *>() : nullptr;
+            if (copy)
+                copy->setEnabled(!copyBusy && ejectEnabled);
+        }
+    }
+}
 
 void SmartCncUi::setSpindleActive(bool active)
 {

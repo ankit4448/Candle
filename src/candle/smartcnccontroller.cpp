@@ -480,15 +480,15 @@ void frmMain::initSmartUi()
             QFileInfo(m_programFileName).canonicalFilePath() == target.canonicalFilePath();
         const QString confirmText = isLoadedFile
             ? (m_fileChanged
-                ? tr("Permanently delete \"%1\" from the Raspberry Pi?\n"
+                ? tr("Permanently delete \"%1\" from the machine?\n"
                      "This file is loaded and will be unloaded. Any unsaved edits will be lost.\n"
                      "This action cannot be undone.")
                       .arg(target.fileName())
-                : tr("Permanently delete \"%1\" from the Raspberry Pi?\n"
+                : tr("Permanently delete \"%1\" from the machine?\n"
                      "This file is currently loaded and will be unloaded.\n"
                      "This action cannot be undone.")
                       .arg(target.fileName()))
-            : tr("Permanently delete \"%1\" from the Raspberry Pi?\n"
+            : tr("Permanently delete \"%1\" from the machine?\n"
                  "This action cannot be undone.")
                   .arg(target.fileName());
         if (QMessageBox::question(this, tr("Confirm permanent delete"), confirmText,
@@ -669,7 +669,7 @@ void frmMain::initSmartUi()
         }
 
         if (QMessageBox::question(this, tr("Enter Maintenance Mode"),
-                tr("MakeDIY will close and reveal the Raspberry Pi desktop.\n"
+                tr("MakeDIY will close and return to the machine desktop.\n"
                    "Ensure the CNC is idle and the spindle is OFF.\n\n"
                    "Continue?"),
                 QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
@@ -734,7 +734,7 @@ void frmMain::initSmartUi()
     connect(m_smartUi->button("btnPower"), &QPushButton::clicked, this, [this] {
 #if defined(Q_OS_LINUX)
         if (QMessageBox::question(this, tr("Shut down system"),
-                tr("Shut down the Raspberry Pi now?\n"
+                tr("Shut down the machine controller now?\n"
                    "Any active GRBL job or probing sequence will be reset first.\n"
                    "Unsaved file edits will be lost. The external CNC motor-driver power supply "
                    "will remain on."),
@@ -779,7 +779,7 @@ void frmMain::initSmartUi()
         });
 #else
         QMessageBox::information(this, tr("System power off"),
-            tr("Full system power-off is available in the Raspberry Pi/Linux build. "
+            tr("Full system power-off is available only in the Linux machine-controller build. "
                "This Windows development build will not shut down your PC."));
 #endif
     });

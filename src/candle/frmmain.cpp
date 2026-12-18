@@ -580,7 +580,7 @@ void frmMain::closeEvent(QCloseEvent *ce)
     if (!m_smartExitAuthorized) {
         if (ui->cmdSpindle->isChecked()) {
             QMessageBox::warning(this, tr("Maintenance Mode"),
-                tr("Turn the spindle OFF before closing MakeDIY to reveal the Raspberry Pi desktop."));
+                tr("Turn the spindle OFF before closing MakeDIY and returning to the maintenance desktop."));
             ce->ignore();
             return;
         }

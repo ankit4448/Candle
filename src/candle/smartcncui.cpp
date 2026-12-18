@@ -986,7 +986,7 @@ QWidget *SmartCncUi::buildSettingsPage()
     maintenance->setStyleSheet("font-size:26px; font-weight:700;");
     maintenance->setEnabled(true);
     maintenance->setToolTip(
-        tr("Engineer password required. The application will close and reveal the Raspberry Pi desktop."));
+        tr("Engineer password required. The machine interface will close and return to the maintenance desktop."));
     layout->addWidget(maintenance);
 
     layout->addStretch(1);

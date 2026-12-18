@@ -73,7 +73,7 @@ bool SmartMaintenanceAuth::authenticate(const QString &action,
         if (status == QStringLiteral("not_provisioned")) {
             *error = QObject::tr(
                 "No engineer password has been provisioned yet. Run "
-                "sudo /usr/sbin/smart-pcb-cnc-maintenance-setup on the Raspberry Pi.");
+                "sudo /usr/sbin/smart-pcb-cnc-maintenance-setup from a machine terminal.");
         } else if (status == QStringLiteral("locked")) {
             const int seconds = qMax(1, result.value(QStringLiteral("retry_seconds")).toInt());
             *error = QObject::tr(
@@ -91,7 +91,7 @@ bool SmartMaintenanceAuth::authenticate(const QString &action,
 #else
     Q_UNUSED(action)
     Q_UNUSED(password)
-    if (error) *error = QObject::tr("Maintenance Mode is available only on Raspberry Pi OS.");
+    if (error) *error = QObject::tr("Maintenance Mode is available only on supported Linux machine installations.");
     return false;
 #endif
 }

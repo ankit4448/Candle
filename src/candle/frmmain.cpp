@@ -2280,20 +2280,20 @@ void frmMain::onConnectionDataReceived(QString data)
                             return;
                         }
                         break;
-                    case DeviceHold0: // Hold
-                    case DeviceHold1:
-                    case DeviceQueue:
+                    case DeviceHold0: // Hold:0 means the feed hold is complete.
                         if (!m_reseting && compareCoordinates(x, y, z)) {
                             x = qQNaN();
                             y = qQNaN();
                             z = qQNaN();
                             grblReset();
-                        }
-                        else {
+                        } else {
                             x = ui->txtMPosX->value();
                             y = ui->txtMPosY->value();
                             z = ui->txtMPosZ->value();
                         }
+                        break;
+                    case DeviceHold1: // Hold:1 is still decelerating; wait for Hold:0.
+                    case DeviceQueue: // Unknown/queued state: wait for a confirmed stopped state.
                         break;
                     default:
                         break;

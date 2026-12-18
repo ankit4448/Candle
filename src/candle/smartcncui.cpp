@@ -401,6 +401,8 @@ QWidget *SmartCncUi::buildFilesPage()
     layout->addWidget(storage);
 
     QFrame *usbCard = qobject_cast<QFrame *>(makeCard(page));
+    usbCard->setObjectName("cardUsbDrive");
+    usbCard->hide();
     usbCard->setFixedHeight(168);
     QVBoxLayout *usbLayout = new QVBoxLayout(usbCard);
     usbLayout->setContentsMargins(10, 7, 10, 7);
@@ -1558,6 +1560,10 @@ void SmartCncUi::setUsbDriveList(const QStringList &devices,
                                  const QStringList &labels,
                                  const QString &selectedDevice)
 {
+    QWidget *usbCard = findChild<QWidget *>(QStringLiteral("cardUsbDrive"));
+    if (usbCard)
+        usbCard->setVisible(!devices.isEmpty());
+
     QComboBox *combo = findChild<QComboBox *>(QStringLiteral("cboUsbDrive"));
     if (!combo)
         return;
